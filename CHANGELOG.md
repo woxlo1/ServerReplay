@@ -17,7 +17,11 @@
 - JUnit 5 と kotlin-test による単体テスト環境。
 - GitHub Actions（Build / Test）、Issue / PR テンプレート、各種ドキュメント。
 - MIT ライセンス（Copyright (c) 2026 woxloi）。
+- Phase 1 の初期設計ドキュメント。
+- 不変な `RecordingEvent` と、容量超過を記録する上限付き FIFO `RecordingBuffer`。
+- `RecordingSession` と `RecordingManager`。連番、時刻、状態遷移、セッション管理を提供する。
 
 ### Not implemented
 
-- 記録エンジン、再生エンジン、デバッガー、解析、Developer API、マルチサーバー対応。
+- 独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、Bukkit イベント取得。
+- 再生エンジン、デバッガー、解析、Developer API、マルチサーバー対応。

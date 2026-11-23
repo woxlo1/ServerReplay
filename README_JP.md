@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-現在は Phase 0（プロジェクト基盤）のみが実装されています。
+Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の初期スライスが実装されています。
 
 ### 実装済み
 
@@ -23,9 +23,16 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 - `plugin.yml`、`config.yml`、JUnit 5 による単体テスト
 - GitHub Actions（Build / Test）、Issue / PR テンプレート、MIT ライセンス
 
+Phase 1 初期スライスで実装済みのもの:
+
+- `RecordingEvent`：連番、時刻、種別、ワールド名、追加情報を持つ不変データ
+- `RecordingBuffer`：上限付き FIFO、容量超過時の破棄件数記録
+- `RecordingSession`：連番付与、時刻付与、開始・停止状態
+- `RecordingManager`：セッションの生成・取得・停止
+
 ### 未実装
 
-記録エンジン、イベント取得、スナップショット、リングバッファ、ストレージエンジン、独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
+Bukkit のイベント取得、スナップショット、ストレージエンジン、独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
 
 これらは Phase 1 以降の計画であり、現時点では利用できません。
 

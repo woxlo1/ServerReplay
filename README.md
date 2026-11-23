@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）** のみです。記録エンジン、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
+実装済みなのは **Phase 0（プロジェクト基盤）** と、Phase 1（Recording Foundation）の初期スライスです。ファイル形式、圧縮、ストレージ、Bukkit のイベント取得、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
 
 Phase 0 で利用できるもの:
 
@@ -19,6 +19,12 @@ Phase 0 で利用できるもの:
 - プレイヤー向け Prefix と日本語メッセージ、コンソール向け日本語ログ
 - `/serverreplay`（別名 `/sr`）の `help` / `reload` / `status`
 - 単体テスト環境（JUnit 5 + kotlin-test）
+
+Phase 1 初期スライスで追加されたもの:
+
+- 不変な `RecordingEvent`（連番・時刻・種別・ワールド・追加情報）
+- 上限付き FIFO の `RecordingBuffer`（破棄件数の明示的な記録）
+- `RecordingSession` と `RecordingManager`（連番、状態遷移、セッション管理）
 
 ## 必要環境
 
