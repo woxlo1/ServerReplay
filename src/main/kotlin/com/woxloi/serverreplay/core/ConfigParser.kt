@@ -4,18 +4,44 @@ package com.woxloi.serverreplay.core
  * 設定マップを型付き設定へ変換する。
  *
  * Bukkit に依存しないため、単体テストで値の検証と失敗理由を確認できる。
+ * 値が未指定の場合は安全側のデフォルトを使用し、型が不正な場合は読み込みを失敗させる。
  */
 object ConfigParser {
     private const val DEBUG_KEY = "general.debug"
+    private const val RECORDING_ENABLED_KEY = "recording.enabled"
+    private const val RECORDING_BUFFER_CAPACITY_KEY = "recording.buffer-capacity"
+
+    private const val DEFAULT_DEBUG = false
+    private const val DEFAULT_RECORDING_ENABLED = false
+    private const val DEFAULT_RECORDING_BUFFER_CAPACITY = 8192
 
     fun parse(values: Map<String, Any?>): ConfigLoadResult {
-        val raw = values[DEBUG_KEY] ?: return ConfigLoadResult.Success(ServerReplayConfig(debug = false))
+        val debug = booleanValue(values, DEBUG_KEY, DEFAULT_DEBUG)
+            ?: return ConfigLoadResult.Failure("$DEBUG_KEY は true または false で指定してください。")
 
-        // 文字列 "true" などは意図しない挙動を生むため、明示的に拒否する。
-        if (raw !is Boolean) {
-            return ConfigLoadResult.Failure("$DEBUG_KEY は true または false で指定してください。")
-        }
+        val recordingEnabled = booleanValue(values, RECORDING_ENABLED_KEY, DEFAULT_RECORDING_ENABLED)
+            ?: return ConfigLoadResult.Failure("$RECORDING_ENABLED_KEY は true または false で指定してください。")
 
-        return ConfigLoadResult.Success(ServerReplayConfig(debug = raw))
+        val capacity = intValue(values, RECORDING_BUFFER_CAPACITY_KEY, DEFAULT_RECORDING_BUFFER_CAPACITY)
+            ?: return ConfigLoadResult.Failure("$RECORDING_BUFFER_CAPACITY_KEY は 1 以上の整数で指定してください。")
+
+        return ConfigLoadResult.Success(
+            ServerReplayConfig(
+                debug = debug,
+                recordingEnabled = recordingEnabled,
+                recordingBufferCapacity = capacity,
+            )
+        )
+    }
+
+    private fun booleanValue(values: Map<String, Any?>, key: String, default: Boolean): Boolean? {
+        val raw = values[key] ?: return default
+        return raw as? Boolean
+    }
+
+    private fun intValue(values: Map<String, Any?>, key: String, default: Int): Int? {
+        val raw = values[key] ?: return default
+        if (raw !is Int || raw < 1) return null
+        return raw
     }
 }
