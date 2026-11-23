@@ -21,8 +21,10 @@
 - 不変な `RecordingEvent` と、容量超過を記録する上限付き FIFO `RecordingBuffer`。
 - `RecordingSession` と `RecordingManager`。連番、時刻、状態遷移、セッション管理を提供する。
 - `recording.enabled` と `recording.buffer-capacity` の型付き読み込みと検証（デフォルトは記録無効・容量 8192）。
+- Bukkit 非依存の `EventRecorder` と `RecordingListener`（参加・退出・ブロック破壊・ブロック設置）。
+- 設定で記録を開始・停止する `RecordingModule` と日本語のコンソールログ。
 
 ### Not implemented
 
-- 独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、Bukkit イベント取得。
+- 独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化。
 - 再生エンジン、デバッガー、解析、Developer API、マルチサーバー対応。
