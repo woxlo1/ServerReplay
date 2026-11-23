@@ -1,0 +1,24 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# サーバー実行時の生成物
+run/
+logs/
+plugins/
+world/
+world_nether/
+world_the_end/
+
+# OS / エディタ
+.DS_Store
+Thumbs.db
+*.swp

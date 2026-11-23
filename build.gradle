@@ -1,0 +1,57 @@
+plugins {
+    id 'java'
+    id 'org.jetbrains.kotlin.jvm' version '2.1.20'
+}
+
+group = 'com.woxloi'
+version = '0.1.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+}
+
+dependencies {
+    // Paper API はコンパイル時のみ必要。サーバーが実行時に提供する。
+    compileOnly 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
+    testImplementation 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
+    testImplementation 'org.jetbrains.kotlin:kotlin-test:2.1.20'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+    toolchain {
+        // Paper 1.21.8 / Minecraft 1.21.8 は Java 21 を要求する。
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    // Kotlin の出力 bytecode も Java 21 に揃える。
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+}
+
+tasks.processResources {
+    // plugin.yml のプレースホルダーを Gradle の値で置換する。
+    filesMatching('plugin.yml') {
+        expand([
+            version: project.version.toString(),
+            main   : 'com.woxloi.serverreplay.ServerReplay'
+        ])
+    }
+}
+
+tasks.test {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+tasks.jar {
+    archiveBaseName = 'ServerReplay'
+}

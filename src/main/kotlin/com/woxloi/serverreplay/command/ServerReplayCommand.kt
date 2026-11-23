@@ -1,0 +1,65 @@
+package com.woxloi.serverreplay.command
+
+import com.woxloi.serverreplay.core.ConfigManager
+import com.woxloi.serverreplay.core.Messages
+import com.woxloi.serverreplay.core.ModuleManager
+import com.woxloi.serverreplay.core.PluginLogger
+import org.bukkit.command.Command
+import org.bukkit.command.CommandExecutor
+import org.bukkit.command.CommandSender
+import org.bukkit.command.TabCompleter
+
+/** /serverreplay（別名 /sr）の入力をサブコマンドへ振り分ける。 */
+class ServerReplayCommand(
+    configManager: ConfigManager,
+    moduleManager: ModuleManager,
+    logger: PluginLogger,
+    version: String,
+) : CommandExecutor, TabCompleter {
+
+    private val environment = CommandEnvironment(version, configManager, moduleManager)
+    private lateinit var registry: SubcommandRegistry
+
+    init {
+        val reload = ReloadSubcommand(logger)
+        val status = StatusSubcommand()
+        // Help は registry の構築結果を参照するため、遅延取得で循環を解消する。
+        registry = SubcommandRegistry(listOf(HelpSubcommand { registry }, reload, status))
+    }
+
+    override fun onCommand(
+        sender: CommandSender,
+        command: Command,
+        label: String,
+        args: Array<out String>,
+    ): Boolean {
+        val input = args.firstOrNull()
+        val subcommand = registry.find(input ?: "help")
+        if (subcommand == null) {
+            sender.sendMessage(Messages.unknownCommand(input.orEmpty()))
+            return false
+        }
+
+        val permission = subcommand.permission
+        if (permission != null && !sender.hasPermission(permission)) {
+            sender.sendMessage(Messages.noPermission())
+            return true
+        }
+
+        subcommand.execute(sender, label, args.copyOfRange(1, args.size), environment)
+        return true
+    }
+
+    override fun onTabComplete(
+        sender: CommandSender,
+        command: Command,
+        alias: String,
+        args: Array<out String>,
+    ): List<String> {
+        if (args.size != 1) {
+            return emptyList()
+        }
+        val prefix = args[0].lowercase()
+        return registry.names().filter { it.startsWith(prefix) }.sorted()
+    }
+}

@@ -1,0 +1,19 @@
+name: ServerReplay
+version: ${version}
+main: ${main}
+api-version: '1.21.8'
+prefix: ServerReplay
+author: woxloi
+description: 'Minecraft の記録・再生・デバッグを行うプラグイン（Phase 0 土台）'
+commands:
+  serverreplay:
+    description: 'ServerReplay のコマンド'
+    usage: '/<command> [help|reload|status]'
+    aliases: [sr]
+permissions:
+  serverreplay.admin:
+    description: 'ServerReplay の設定変更を許可します。'
+    default: op
+  serverreplay.status:
+    description: 'ServerReplay の状態確認を許可します。'
+    default: op

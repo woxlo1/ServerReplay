@@ -1,0 +1,6 @@
+# ServerReplay の設定（Phase 0）
+# 記録・再生・解析の設定は、それぞれのフェーズで実装と同時に追加する。
+
+general:
+  # true にすると詳細ログ（DEBUG）を出力します。
+  debug: false

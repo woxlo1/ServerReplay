@@ -1,0 +1,32 @@
+name: 機能提案
+description: 新しい機能や改善を提案します
+title: '[Feature]: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 解決したい課題
+      description: どのような問題を解決したいかを日本語で記述してください。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案する内容
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 検討した代替案
+    validations:
+      required: false
+  - type: textarea
+    id: scope
+    attributes:
+      label: 対象フェーズ
+      description: ロードマップのどのフェーズに関係するかを記述してください。
+      placeholder: '例: Phase 1 — Recording Foundation'
+    validations:
+      required: false

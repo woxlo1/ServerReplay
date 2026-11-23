@@ -1,0 +1,85 @@
+# ServerReplay
+
+**The Ultimate Minecraft Replay & Debugging Platform**
+
+ServerReplay は、Minecraft サーバー内で発生した出来事を記録・再生・調査・解析・再構築するためのプラグインです。既存のリプレイプラグインの機能を単に再現するのではなく、デバッグや開発支援を含む包括的なプラットフォームを目指します。
+
+## 現在の状態
+
+実装済みなのは **Phase 0（プロジェクト基盤）** のみです。記録エンジン、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
+
+Phase 0 で利用できるもの:
+
+- Gradle Wrapper によるビルド（Groovy DSL）
+- Java 21 ツールチェーンと Kotlin 2.1.20
+- Paper 1.21.8 API（`api-version: '1.21.8'`）
+- プラグインのエントリーポイントとライフサイクル
+- モジュールマネージャー（登録順の初期化、逆順の停止、失敗時のロールバック）
+- 設定マネージャー（`config.yml` の読み込み・再読み込み・型検証）
+- プレイヤー向け Prefix と日本語メッセージ、コンソール向け日本語ログ
+- `/serverreplay`（別名 `/sr`）の `help` / `reload` / `status`
+- 単体テスト環境（JUnit 5 + kotlin-test）
+
+## 必要環境
+
+| 項目 | バージョン |
+|---|---|
+| Minecraft | 1.21.8 |
+| サーバー | Paper |
+| Java | 21 |
+| Kotlin | 2.1.20 |
+| Gradle | 8.10.2（Wrapper） |
+
+## ビルドとテスト
+
+```powershell
+.\gradlew.bat build
+.\gradlew.bat test
+```
+
+生成物は `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` です。
+Linux / macOS では `./gradlew build`、`./gradlew test` を使用してください。
+
+## 設定
+
+`config.yml` の Phase 0 の設定項目は `general.debug`（デバッグログの有無）のみです。
+記録・再生・解析の設定は、各フェーズで実装と同時に追加します。
+
+## コマンド
+
+| コマンド | 権限 | 内容 |
+|---|---|---|
+| `/sr help` | なし | 利用可能なサブコマンドを表示 |
+| `/sr reload` | `serverreplay.admin` | 設定を再読み込み |
+| `/sr status` | `serverreplay.status` | バージョン・有効モジュール・設定状態を表示 |
+
+ヘルプは、入力に使用したコマンドラベル（`serverreplay` または `sr`）で表示します。
+
+```text
+§7================§6[§bServerReplay§6]§7================
+/sr help
+/sr reload
+/sr status
+§7================§6[§bServerReplay§6]§7================
+```
+
+使用法に `a|b` や `<a|b>` の選択肢がある場合は、`/sr test a` と `/sr test b` のように 1 行ずつ表示します。
+
+## リポジトリ
+
+このリポジトリは非公開です。可視性を変更せず、公開ミラーや成果物の公開を行わないでください。詳細は [SECURITY.md](SECURITY.md) と [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
+
+## ドキュメント
+
+- [アーキテクチャ](docs/ARCHITECTURE.md)
+- [開発環境](docs/DEVELOPMENT.md)
+- [記録形式（計画）](docs/RECORDING_FORMAT.md)
+- [Developer API（計画）](docs/API.md)
+- [ロードマップ](docs/ROADMAP.md)
+- [参考資料](docs/REFERENCES.md)
+- [日本語版 README](README_JP.md)
+
+## ライセンス
+
+MIT License。詳細は [LICENSE](LICENSE) を参照してください。Copyright (c) 2026 woxloi。
+ライセンスに関係なく、リポジトリは非公開のままです。

@@ -1,0 +1,97 @@
+# 開発環境
+
+## 必要なもの
+
+| 項目 | バージョン | 備考 |
+|---|---|---|
+| JDK | 21 | Gradle ツールチェーンで指定 |
+| Kotlin | 2.1.20 | Gradle プラグインが自動取得 |
+| Gradle | 8.10.2 | Wrapper が自動取得 |
+| Paper API | 1.21.8-R0.1-SNAPSHOT | Paper リポジトリから取得 |
+| Git | 2.45 以降 | 任意 |
+
+`JAVA_HOME` を JDK 21 に設定してください。PATH の `java` が別バージョンでも、Gradle ツールチェーンにより Java 21 でコンパイルされます。
+
+## 初期セットアップ
+
+```powershell
+# リポジトリは非公開。URL は既存の remote 設定を確認してから使用する。
+git clone https://github.com/woxlo1/ServerReplay.git
+cd ServerReplay
+```
+
+## ビルドと検証
+
+```powershell
+.\gradlew.bat build
+.\gradlew.bat test
+```
+
+Linux / macOS:
+
+```bash
+./gradlew build
+./gradlew test
+```
+
+`build` にはコンパイル、テスト、`processResources` による `plugin.yml` のプレースホルダー置換が含まれます。
+成果物は `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` です。
+
+JAR 内の `plugin.yml` を確認する例:
+
+```powershell
+jar xf build\libs\ServerReplay-0.1.0-SNAPSHOT.jar plugin.yml
+Get-Content plugin.yml
+```
+
+## 設定ファイル
+
+`src/main/resources/config.yml` がデフォルト設定です。初回起動時に `plugins/ServerReplay/config.yml` へ保存されます。
+Phase 0 の設定項目は `general.debug` のみです。型が不正な場合はプラグインの初期化を失敗させます。
+
+## テスト
+
+テストは JUnit 5 と kotlin-test を使用します。サーバーを起動せずに実行できる単体テストのみです。
+
+```powershell
+.\gradlew.bat test
+```
+
+テスト結果は `build/test-results/test/` の XML で確認できます。
+
+## コーディング規約
+
+- インデントはスペース 4 つ（Kotlin / Groovy）、YAML はスペース 2 つ。
+- 文字コードは UTF-8、改行は LF。
+- コメントと KDoc は日本語で、処理の目的や設計意図を記述する。
+- 識別子は英語。技術用語の英語表記は維持してよい。
+- ユーザー向け文字列は `Messages`（プレイヤー向け）または `ConsoleMessages`（コンソール向け）に集約する。
+- Prefix は `ServerReplayPrefix` に集約し、直接文字列を埋め込まない。
+
+## ブランチとコミット
+
+- `main` への直接コミットは禁止。`develop` への PR を使用する。
+- コミットメッセージは英語の Conventional Commits 形式。
+- PR には変更内容、理由、関連 Issue、検証結果、副作用、未実装項目を日本語で記載する。
+- 未実行のテストを「成功」と記載しない。
+
+## 検証結果（2026-11-23）
+
+この Windows 環境では、日本語を含む絶対パスで Gradle のテスト Worker がテストクラスを読み込めないため、
+`$env:TEMP\opencode\sr-ascii` に ASCII ジャンクションを作成し、そこから Gradle を実行しました。
+
+| コマンド | 結果 |
+|---|---|
+| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、15 件のテストがすべて `PASSED`、警告なし |
+| JAR 内 `plugin.yml` の確認 | `version: 0.1.0-SNAPSHOT`、`main: com.woxloi.serverreplay.ServerReplay`、`api-version: '1.21.8'` を確認 |
+| JAR 内 `config.yml` の確認 | `general.debug: false` と日本語コメントを確認 |
+| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 44,730 バイト |
+
+これはローカル検証です。Paper サーバーへのインストール、実サーバー上でのコマンド実行、
+GitHub Actions の実行はこの時点では未検証です。
+
+## 参考
+
+- [Paper Project Setup](https://docs.papermc.io/paper/dev/project-setup/)
+- [Paper plugin.yml](https://docs.papermc.io/paper/dev/plugin-yml/)
+- [Gradle Toolchains](https://docs.gradle.org/current/userguide/toolchains.html)

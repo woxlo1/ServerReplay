@@ -1,0 +1,31 @@
+package com.woxloi.serverreplay.core
+
+/**
+ * コンソール向けの日本語メッセージを集約する。
+ *
+ * ロガーがプラグイン名を出力するため、プレイヤー用 Prefix は付けない。
+ */
+object ConsoleMessages {
+    fun enabling(): String = "プラグインを有効化しています。"
+
+    fun enabled(): String = "プラグインを有効化しました。"
+
+    fun disabled(): String = "プラグインを無効化しました。"
+
+    fun configurationLoaded(debug: Boolean): String =
+        "設定を読み込みました（デバッグログ: ${if (debug) "有効" else "無効"}）。"
+
+    fun configReloadFailed(reason: String): String = "設定の再読み込みに失敗しました: $reason"
+
+    fun commandRegistered(): String = "コマンド /serverreplay を登録しました。"
+
+    fun moduleInitialized(name: String): String = "モジュールを初期化しました: $name"
+
+    fun moduleShutdown(name: String): String = "モジュールを停止しました: $name"
+
+    fun moduleInitializeFailed(name: String, reason: String): String =
+        "モジュールの初期化に失敗しました: $name ($reason)"
+
+    fun moduleShutdownFailed(name: String, reason: String): String =
+        "モジュールの停止に失敗しました: $name ($reason)"
+}
