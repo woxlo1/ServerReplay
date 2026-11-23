@@ -6,13 +6,15 @@ import com.woxloi.serverreplay.core.ConsoleMessages
 import com.woxloi.serverreplay.core.ConfigurationModule
 import com.woxloi.serverreplay.core.ModuleManager
 import com.woxloi.serverreplay.core.PluginLogger
+import com.woxloi.serverreplay.recording.RecordingModule
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
  * ServerReplay のエントリーポイント。
  *
- * Phase 0 ではライフサイクル・モジュール・設定・コマンドの土台のみを提供する。
- * 記録エンジンと再生エンジンは Phase 1 以降で追加する。
+ * ライフサイクル・モジュール・設定・コマンドの土台に加え、
+ * 設定で有効な場合は記録セッションとイベントリスナーを開始する。
+ * 再生エンジンはまだ実装していない。
  */
 class ServerReplay : JavaPlugin() {
 
@@ -26,6 +28,7 @@ class ServerReplay : JavaPlugin() {
 
         manager.register(ConfigurationModule(configManager, logger))
         manager.register(CommandModule(this, configManager, manager, logger))
+        manager.register(RecordingModule(this, configManager, logger))
 
         logger.info(ConsoleMessages.enabling())
         if (!manager.initializeAll()) {

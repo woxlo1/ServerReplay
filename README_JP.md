@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の初期スライスが実装されています。
+Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の基盤・設定・イベント取得が実装されています。
 
 ### 実装済み
 
@@ -16,25 +16,31 @@ Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の�
 - Kotlin 2.1.20 / Java 21 ツールチェーン
 - Paper 1.21.8 API 依存（`compileOnly`）
 - `ServerReplay` メインクラス、`onEnable` / `onDisable`
-- `ModuleManager`、`ServerReplayModule`、`ConfigurationModule`、`CommandModule`
+- `ModuleManager`、`ServerReplayModule`、`ConfigurationModule`、`CommandModule`、`RecordingModule`
 - `PluginLogger`、`ConsoleMessages`、`ServerReplayPrefix`、`Messages`
 - `ConfigManager`、`ConfigParser`、`ServerReplayConfig`
 - `/serverreplay` / `/sr` と `help` / `reload` / `status` サブコマンド
 - `plugin.yml`、`config.yml`、JUnit 5 による単体テスト
 - GitHub Actions（Build / Test）、Issue / PR テンプレート、MIT ライセンス
 
-Phase 1 初期スライスで実装済みのもの:
+Phase 1 で実装済みのもの:
 
 - `RecordingEvent`：連番、時刻、種別、ワールド名、追加情報を持つ不変データ
 - `RecordingBuffer`：上限付き FIFO、容量超過時の破棄件数記録
 - `RecordingSession`：連番付与、時刻付与、開始・停止状態
 - `RecordingManager`：セッションの生成・取得・停止
+- `EventRecorder`：Bukkit 非依存の変換層（参加・退出・ブロック破壊・ブロック設置）
+- `RecordingListener`：Bukkit イベントの取得。ブロック操作はキャンセル済みを無視
+- `RecordingModule`：設定で有効な場合のみ記録を開始し、停止時にリスナーを解除
+- `recording.enabled` / `recording.buffer-capacity` の型付き読み込みと検証（既定は記録無効・容量 8192）
+
+記録はメモリ上のバッファに留まり、ディスクへは保存されません。実サーバー上での動作は未検証です。
 
 ### 未実装
 
-Bukkit のイベント取得、スナップショット、ストレージエンジン、独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
+スナップショット、ストレージエンジン、独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
 
-これらは Phase 1 以降の計画であり、現時点では利用できません。
+これらは後続フェーズの計画であり、現時点では利用できません。
 
 ## ディレクトリ構成
 

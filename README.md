@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）** と、Phase 1（Recording Foundation）の初期スライスです。ファイル形式、圧縮、ストレージ、Bukkit のイベント取得、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
+実装済みなのは **Phase 0（プロジェクト基盤）** と、Phase 1（Recording Foundation）の基盤・設定・イベント取得です。ファイル形式、圧縮、ストレージ、永続化、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
 
 Phase 0 で利用できるもの:
 
@@ -20,11 +20,13 @@ Phase 0 で利用できるもの:
 - `/serverreplay`（別名 `/sr`）の `help` / `reload` / `status`
 - 単体テスト環境（JUnit 5 + kotlin-test）
 
-Phase 1 初期スライスで追加されたもの:
+Phase 1 で追加されたもの:
 
 - 不変な `RecordingEvent`（連番・時刻・種別・ワールド・追加情報）
 - 上限付き FIFO の `RecordingBuffer`（破棄件数の明示的な記録）
 - `RecordingSession` と `RecordingManager`（連番、状態遷移、セッション管理）
+- `recording.enabled` / `recording.buffer-capacity` の型付き読み込みと検証
+- 参加・退出・ブロック破壊・ブロック設置の記録（メモリ上のみ、ディスク保存なし）
 
 ## 必要環境
 
@@ -48,8 +50,14 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 
 ## 設定
 
-`config.yml` の Phase 0 の設定項目は `general.debug`（デバッグログの有無）のみです。
-記録・再生・解析の設定は、各フェーズで実装と同時に追加します。
+| 項目 | 既定値 | 内容 |
+|---|---|---|
+| `general.debug` | `false` | デバッグログの有無 |
+| `recording.enabled` | `false` | 記録の有効／無効 |
+| `recording.buffer-capacity` | `8192` | メモリ上のイベントバッファ容量（1 以上） |
+
+記録は既定で無効です。有効にしてもイベントはメモリ上のバッファに留まり、ディスクへは保存されません。
+再生・解析の設定は、各フェーズで実装と同時に追加します。
 
 ## コマンド
 
