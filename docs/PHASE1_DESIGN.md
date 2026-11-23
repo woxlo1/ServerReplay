@@ -50,7 +50,7 @@ Bukkit API の参照は main スレッドで行い、非同期側へは不変デ
 
 - Bukkit のイベントリスナーと実際のイベント取得
 - 独自バイナリ形式、Zstandard 圧縮、SQLite メタデータ
-- config.yml の記録設定とプラグインへの配線
+- 記録設定を `RecordingManager` へ反映するプラグイン配線
 - 再生・デバッグ・解析機能
 
 これらは後続のスライスで追加します。実装していない機能を「利用可能」と記載しません。
@@ -65,7 +65,11 @@ Bukkit API の参照は main スレッドで行い、非同期側へは不変デ
 ## 実装状況
 
 2026-11-23 時点で、上記の 4 コンポーネントと単体テストを実装しました。
-`.\gradlew.bat clean build --console=plain --no-daemon` が成功し、全 31 件のテストが `PASSED` です。
+さらに `recording.enabled` と `recording.buffer-capacity` を型付きで読み込み、不正な型や
+1 未満の容量を日本語の理由で拒否する設定パーサーを追加しました。
+デフォルトは記録無効・バッファ容量 8192 です。設定値はまだ `RecordingManager` へ渡していません。
 
-Bukkit イベント取得、ファイル形式、圧縮、ストレージ、永続化は未実装です。
+`.\gradlew.bat clean build --console=plain --no-daemon` が成功し、全 35 件のテストが `PASSED` です。
+
+Bukkit イベント取得、設定のプラグイン配線、ファイル形式、圧縮、ストレージ、永続化は未実装です。
 記録データはまだディスクへ保存されません。

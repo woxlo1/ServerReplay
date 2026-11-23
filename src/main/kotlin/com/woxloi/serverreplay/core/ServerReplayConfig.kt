@@ -1,8 +1,14 @@
 package com.woxloi.serverreplay.core
 
-/** config.yml から読み込んだ Phase 0 の設定値。 */
+/** config.yml から読み込んだ設定値。 */
 data class ServerReplayConfig(
     val debug: Boolean,
+
+    /** 記録を行うか。デフォルトは false。 */
+    val recordingEnabled: Boolean,
+
+    /** メモリ上に保持するイベント数。1 以上。 */
+    val recordingBufferCapacity: Int,
 )
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */
