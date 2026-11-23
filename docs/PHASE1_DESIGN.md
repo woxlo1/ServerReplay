@@ -74,6 +74,33 @@ Bukkit API の参照は main スレッドで行い、非同期側へは不変デ
 
 チャット本文はプライバシー保護のため、プレイヤー移動は高頻度のため対象外です。
 
+## スナップショットスライス（計画）
+
+定期的にワールドの状態とプレイヤーの姿勢を取得し、記録セッションへ渡す。
+Bukkit のライブオブジェクトは取得側で変換し、バッファや将来の保存処理へは渡さない。
+
+```text
+RecordingSnapshot
+  timestampNanos : Long
+  world          : String
+  timeTicks      : Long
+  raining        : Boolean
+  thundering     : Boolean
+  players        : List<PlayerSnapshot>
+
+PlayerSnapshot
+  uuid, name     : String
+  x, y, z        : Double
+  yaw, pitch     : Float
+```
+
+`RecordingEvent` へは `SNAPSHOT` 種別として変換する。プレイヤーごとの値は
+`players[0].uuid` のように平坦化し、件数は `player_count` として保持する。
+これにより既存のバッファと連番をそのまま利用できる。
+
+取得間隔は `recording.snapshot-interval-ticks` で指定し、既定は 100 tick（5 秒）。
+取得自体は main スレッドのスケジューラで行い、非同期側へは不変データだけを渡す。
+
 ## 実装状況
 
 2026-11-23 時点で、上記の 4 コンポーネント、記録設定の型付き読み込み、イベント取得スライスを実装しました。
