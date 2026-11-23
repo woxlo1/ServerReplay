@@ -28,6 +28,8 @@ class MessagesTest {
         assertTrue(started.contains("記録を開始しました"))
         assertTrue(started.contains("8192"))
         assertFalse(ConsoleMessages.recordingStopped().contains("§"))
+        assertFalse(ConsoleMessages.snapshotCaptureStarted(100).contains("§"))
+        assertFalse(ConsoleMessages.snapshotCaptureStopped().contains("§"))
     }
 
     @Test

@@ -26,6 +26,11 @@ object ConsoleMessages {
 
     fun recordingStopped(): String = "記録を停止しました。"
 
+    fun snapshotCaptureStarted(intervalTicks: Int): String =
+        "スナップショットの取得を開始しました（間隔: $intervalTicks tick）。"
+
+    fun snapshotCaptureStopped(): String = "スナップショットの取得を停止しました。"
+
     fun moduleInitialized(name: String): String = "モジュールを初期化しました: $name"
 
     fun moduleShutdown(name: String): String = "モジュールを停止しました: $name"
