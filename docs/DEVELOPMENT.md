@@ -82,10 +82,10 @@ Phase 0 の設定項目は `general.debug` のみです。型が不正な場合�
 
 | コマンド | 結果 |
 |---|---|
-| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、31 件のテストがすべて `PASSED`、警告なし |
+| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、35 件のテストがすべて `PASSED`、警告なし |
 | JAR 内 `plugin.yml` の確認 | `version: 0.1.0-SNAPSHOT`、`main: com.woxloi.serverreplay.ServerReplay`、`api-version: '1.21.8'` を確認 |
 | JAR 内 `config.yml` の確認 | `general.debug: false` と日本語コメントを確認 |
-| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 58,544 バイト |
+| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 59,985 バイト |
 
 これはローカル検証です。Paper サーバーへのインストール、実サーバー上でのコマンド実行、
 GitHub Actions の実行はこの時点では未検証です。

@@ -20,6 +20,7 @@
 - Phase 1 の初期設計ドキュメント。
 - 不変な `RecordingEvent` と、容量超過を記録する上限付き FIFO `RecordingBuffer`。
 - `RecordingSession` と `RecordingManager`。連番、時刻、状態遷移、セッション管理を提供する。
+- `recording.enabled` と `recording.buffer-capacity` の型付き読み込みと検証（デフォルトは記録無効・容量 8192）。
 
 ### Not implemented
 
