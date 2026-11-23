@@ -21,6 +21,16 @@ class MessagesTest {
     }
 
     @Test
+    fun `記録に関するコンソールメッセージは日本語で色コードを含まない`() {
+        val started = ConsoleMessages.recordingStarted(8192)
+
+        assertFalse(ConsoleMessages.recordingDisabled().contains("§"))
+        assertTrue(started.contains("記録を開始しました"))
+        assertTrue(started.contains("8192"))
+        assertFalse(ConsoleMessages.recordingStopped().contains("§"))
+    }
+
+    @Test
     fun `ヘルプは区切り線とラベル付きの行で構成する`() {
         assertEquals(ServerReplayPrefix.HELP_SEPARATOR, Messages.helpHeader())
         assertEquals(ServerReplayPrefix.HELP_SEPARATOR, Messages.helpFooter())

@@ -19,6 +19,13 @@ object ConsoleMessages {
 
     fun commandRegistered(): String = "コマンド /serverreplay を登録しました。"
 
+    fun recordingDisabled(): String = "記録は無効です。"
+
+    fun recordingStarted(bufferCapacity: Int): String =
+        "記録を開始しました（バッファ容量: $bufferCapacity）。"
+
+    fun recordingStopped(): String = "記録を停止しました。"
+
     fun moduleInitialized(name: String): String = "モジュールを初期化しました: $name"
 
     fun moduleShutdown(name: String): String = "モジュールを停止しました: $name"
