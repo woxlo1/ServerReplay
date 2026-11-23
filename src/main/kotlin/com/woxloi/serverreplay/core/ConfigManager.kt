@@ -28,6 +28,7 @@ class ConfigManager(private val plugin: JavaPlugin) {
                 DEBUG_KEY to config.get(DEBUG_KEY),
                 RECORDING_ENABLED_KEY to config.get(RECORDING_ENABLED_KEY),
                 RECORDING_BUFFER_CAPACITY_KEY to config.get(RECORDING_BUFFER_CAPACITY_KEY),
+                SNAPSHOT_INTERVAL_KEY to config.get(SNAPSHOT_INTERVAL_KEY),
             )
         )
         if (result is ConfigLoadResult.Success) {
@@ -40,5 +41,6 @@ class ConfigManager(private val plugin: JavaPlugin) {
         const val DEBUG_KEY = "general.debug"
         const val RECORDING_ENABLED_KEY = "recording.enabled"
         const val RECORDING_BUFFER_CAPACITY_KEY = "recording.buffer-capacity"
+        const val SNAPSHOT_INTERVAL_KEY = "recording.snapshot-interval-ticks"
     }
 }
