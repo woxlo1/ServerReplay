@@ -47,3 +47,17 @@ writer → reader → timeline → session を一時ストリームと注入時�
 - `ENDED` からの明示的な再開。
 
 検証が完了するまで、プレイヤー向けの再生機能が利用可能とは記載しない。
+
+## 検証結果（PR #15）
+
+PR #15 は 2026-11-24T09:37:18Z に `main` へマージされました。head は `b47f755`、マージコミットは `ba6e09d9aadc4dc77173a9aabed0f271ac78bf20` です。ASCII junction `C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` から次のコマンドを実行しています。
+
+| コマンド | 結果 |
+|---|---|
+| `.\gradlew.bat test --console=plain --no-daemon` | `BUILD SUCCESSFUL in 18s`。101 件すべて PASSED。 |
+| `.\gradlew.bat clean build --rerun-tasks --console=plain --no-daemon` | `BUILD SUCCESSFUL in 34s`。25 スイート / 101 テスト / failures 0 / errors 0 / skipped 0。 |
+| `git diff --check` | 異常なし。 |
+
+PR の必須チェックは `build` が 47 秒（run `45366903726` / job `138350852893`）、`test` が 57 秒（run `45366903901` / job `138350853640`）で pass しました。マージ後の `main` では Build run `45366942239`（1m7s）と Test run `45366942201`（1m20s）が success です。
+
+この検証はサーバーなしのデータ処理に限定されます。Paper サーバー、Bukkit モック、ブラウザ、E2E、full integration suite、`/replay` コマンドは未実行です。
