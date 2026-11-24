@@ -30,6 +30,7 @@ Phase 1 で追加されたもの:
 - 定期スナップショット（ワールド時刻・天候・プレイヤー姿勢）
 - 独自バイナリ形式 v1（`.srr`）のライター／リーダーと CRC32 検証
 - 一時ファイルからの atomic move による安全な保存と、バッファの定期排水（設定で有効化）
+- Paper 1.21.8 でのスモーク検証（プラグイン有効化・`server.srr` 保存・正常停止）
 
 ## 必要環境
 
@@ -94,6 +95,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 - [開発環境](docs/DEVELOPMENT.md)
 - [記録形式（v1 実装済み・圧縮などは未実装）](docs/RECORDING_FORMAT.md)
 - [ストレージ統合](docs/STORAGE_INTEGRATION.md)
+- [Paper スモーク検証](docs/PAPER_SMOKE.md)
 - [Developer API（計画）](docs/API.md)
 - [ロードマップ](docs/ROADMAP.md)
 - [参考資料](docs/REFERENCES.md)

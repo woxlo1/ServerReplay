@@ -29,6 +29,13 @@
 - `RecordingStorage` / `RecordingFlusher`。一時ファイルへの書き出しと atomic move による完成ファイル公開。
 - `recording.storage-enabled` 設定（既定 `false`）。有効時は 10 秒ごとの非同期フラッシュと停止時の完成処理。
 - 保存処理の開始・一時フラッシュ・完了・失敗の日本語コンソールログ。
+- `verifyJarContents`。Kotlin runtime が成果物へ同梱されていることを検証する。
+- Paper 1.21.8 でのスモーク検証記録。
+
+### Fixed
+
+- 成果物に Kotlin runtime が同梱されておらず、実サーバーで `NoClassDefFoundError` が発生していた問題。
+- `ConfigManager` が `recording.storage-enabled` をパーサーへ渡しておらず、保存が常に無効になっていた問題。
 
 ### Not implemented
 

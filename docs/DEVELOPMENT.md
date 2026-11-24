@@ -84,20 +84,22 @@ Get-Content plugin.yml
 
 | コマンド | 結果 |
 |---|---|
-| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、63 件のテストがすべて `PASSED`、警告なし |
+| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、64 件のテストがすべて `PASSED`、警告なし |
 | JAR 内 `plugin.yml` の確認 | `version: 0.1.0-SNAPSHOT`、`main: com.woxloi.serverreplay.ServerReplay`、`api-version: '1.21.8'` を確認 |
 | JAR 内 `config.yml` の確認 | `general.debug: false`、`recording` セクション、日本語コメントを確認 |
-| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 104,597 バイト |
+| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 1,845,904 バイト（Kotlin runtime 同梱） |
+| JAR 内容確認 | `verifyJarContents` が `kotlin/jvm/internal/Intrinsics.class` の存在を確認 |
 
 記録ファイル形式 v1 のライター・リーダーは `com.woxloi.serverreplay.recording.format` にあります。
 読み込みは 64 MiB を上限とし、破損・不正形式・未対応バージョンは日本語の
 `RecordingFormatException` として扱います。
 一時ファイルから完成ファイルへの公開とバッファの排水は `com.woxloi.serverreplay.recording.storage` にあります。
 `recording.storage-enabled: true` の場合のみ、10 秒ごとの非同期フラッシュと停止時の完成処理を行います。
-実サーバー上での動作は未検証です。
 
-これはローカル検証です。Paper サーバーへのインストール、実サーバー上でのコマンド実行、
-GitHub Actions の実行はこの時点では未検証です。
+GitHub Actions の `build` / `test` は PR #1〜#6 で green を確認しました。
+Paper サーバー上でのプラグイン有効化とファイル保存はスモーク検証済みです。
+実サーバー上でのコマンド実行と長時間稼働は未検証です。
+詳細は [Paper スモーク検証](PAPER_SMOKE.md) を参照してください。
 
 ## 参考
 

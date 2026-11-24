@@ -46,13 +46,15 @@
 ## 検証結果（2026-11-24）
 
 `.\gradlew.bat clean build --console=plain --no-daemon` が `BUILD SUCCESSFUL` で、
-63 件のテストがすべて `PASSED`（失敗 0）です。成果物は 104,597 バイトです。
+64 件のテストがすべて `PASSED`（失敗 0）です。成果物は 1,845,904 バイトです。
 サーバーなしのテストでは一時ディレクトリへ実際に `.srr` を書き出し、
 `RecordingFileReader` でイベントを読み戻して一致を確認しました。
 
-未検証: Paper サーバー上での `RecordingModule` の初期化・停止、非同期スケジューラの実行、
-実際の `plugins/ServerReplay/records/` への書き出し、実サーバー上のイベント取得。
-モジュールの配線はコンパイルと単体テストのみで確認しています。
+Paper 1.21.8 build 60 のスモークで、`RecordingModule` の初期化・停止、スケジューラ、
+`plugins/ServerReplay/records/server.srr` への保存、10 件の `SNAPSHOT` イベントを確認しました。
+詳細は [Paper スモーク検証](PAPER_SMOKE.md) を参照してください。
+
+未検証: 実サーバー上のプレイヤー参加・ブロック操作イベント、ゲーム内コマンド、長時間稼働。
 
 ## この段階で実装しないもの
 

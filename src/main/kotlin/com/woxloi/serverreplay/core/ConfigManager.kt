@@ -23,24 +23,27 @@ class ConfigManager(private val plugin: JavaPlugin) {
     fun current(): ServerReplayConfig? = currentConfig
 
     private fun read(config: FileConfiguration): ConfigLoadResult {
-        val result = ConfigParser.parse(
-            mapOf(
-                DEBUG_KEY to config.get(DEBUG_KEY),
-                RECORDING_ENABLED_KEY to config.get(RECORDING_ENABLED_KEY),
-                RECORDING_BUFFER_CAPACITY_KEY to config.get(RECORDING_BUFFER_CAPACITY_KEY),
-                SNAPSHOT_INTERVAL_KEY to config.get(SNAPSHOT_INTERVAL_KEY),
-            )
-        )
+        val result = ConfigParser.parse(valuesFrom(config))
         if (result is ConfigLoadResult.Success) {
             currentConfig = result.config
         }
         return result
     }
 
-    private companion object {
-        const val DEBUG_KEY = "general.debug"
-        const val RECORDING_ENABLED_KEY = "recording.enabled"
-        const val RECORDING_BUFFER_CAPACITY_KEY = "recording.buffer-capacity"
-        const val SNAPSHOT_INTERVAL_KEY = "recording.snapshot-interval-ticks"
+    companion object {
+        private const val DEBUG_KEY = "general.debug"
+        private const val RECORDING_ENABLED_KEY = "recording.enabled"
+        private const val RECORDING_BUFFER_CAPACITY_KEY = "recording.buffer-capacity"
+        private const val SNAPSHOT_INTERVAL_KEY = "recording.snapshot-interval-ticks"
+        private const val STORAGE_ENABLED_KEY = "recording.storage-enabled"
+
+        /** FileConfiguration から型付きパーサーへ渡す値だけを取り出す。テストからも呼べる。 */
+        internal fun valuesFrom(config: FileConfiguration): Map<String, Any?> = mapOf(
+            DEBUG_KEY to config.get(DEBUG_KEY),
+            RECORDING_ENABLED_KEY to config.get(RECORDING_ENABLED_KEY),
+            RECORDING_BUFFER_CAPACITY_KEY to config.get(RECORDING_BUFFER_CAPACITY_KEY),
+            SNAPSHOT_INTERVAL_KEY to config.get(SNAPSHOT_INTERVAL_KEY),
+            STORAGE_ENABLED_KEY to config.get(STORAGE_ENABLED_KEY),
+        )
     }
 }
