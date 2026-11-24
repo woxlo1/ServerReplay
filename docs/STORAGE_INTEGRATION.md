@@ -57,7 +57,7 @@ Paper 1.21.8 build 60 のスモークで、`RecordingModule` の初期化・停�
 `PLAYER_QUIT` 1 件を含む）を保存し、`RecordingFileReader` で読み戻しました。
 詳細は [Paper スモーク検証](PAPER_SMOKE.md) を参照してください。
 
-未検証: プレイヤー権限による拒否経路、他のサーバーバージョン・実装。
+未検証: 他のサーバーバージョン・実装。
 
 ## この段階で実装しないもの
 
