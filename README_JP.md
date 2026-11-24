@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の基盤・設定・イベント取得が実装されています。
+Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショットが実装されています。
 
 ### 実装済み
 
@@ -32,13 +32,16 @@ Phase 1 で実装済みのもの:
 - `EventRecorder`：Bukkit 非依存の変換層（参加・退出・ブロック破壊・ブロック設置）
 - `RecordingListener`：Bukkit イベントの取得。ブロック操作はキャンセル済みを無視
 - `RecordingModule`：設定で有効な場合のみ記録を開始し、停止時にリスナーを解除
-- `recording.enabled` / `recording.buffer-capacity` の型付き読み込みと検証（既定は記録無効・容量 8192）
+- `recording.enabled` / `recording.buffer-capacity` / `recording.snapshot-interval-ticks` の型付き読み込みと検証（既定は記録無効・容量 8192・間隔 100 tick）
+- `RecordingSnapshot` / `PlayerSnapshot`：ワールド時刻・天候・プレイヤー姿勢の不変データ
+- `SnapshotRecorder` / `SnapshotTask`：`SNAPSHOT` イベントとして平坦化して記録
+- `BukkitSnapshotSource`：main スレッドでサーバー状態を読み取り不変データへ変換
 
 記録はメモリ上のバッファに留まり、ディスクへは保存されません。実サーバー上での動作は未検証です。
 
 ### 未実装
 
-スナップショット、ストレージエンジン、独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
+ストレージエンジン、独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 

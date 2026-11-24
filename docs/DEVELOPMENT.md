@@ -47,7 +47,8 @@ Get-Content plugin.yml
 ## 設定ファイル
 
 `src/main/resources/config.yml` がデフォルト設定です。初回起動時に `plugins/ServerReplay/config.yml` へ保存されます。
-Phase 0 の設定項目は `general.debug` のみです。型が不正な場合はプラグインの初期化を失敗させます。
+設定項目は `general.debug` と `recording.enabled` / `recording.buffer-capacity` /
+`recording.snapshot-interval-ticks` です。型が不正な場合はプラグインの初期化を失敗させます。
 
 ## テスト
 
@@ -82,10 +83,10 @@ Phase 0 の設定項目は `general.debug` のみです。型が不正な場合�
 
 | コマンド | 結果 |
 |---|---|
-| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、39 件のテストがすべて `PASSED`、警告なし |
+| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、44 件のテストがすべて `PASSED`、警告なし |
 | JAR 内 `plugin.yml` の確認 | `version: 0.1.0-SNAPSHOT`、`main: com.woxloi.serverreplay.ServerReplay`、`api-version: '1.21.8'` を確認 |
-| JAR 内 `config.yml` の確認 | `general.debug: false` と日本語コメントを確認 |
-| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 68,299 バイト |
+| JAR 内 `config.yml` の確認 | `general.debug: false`、`recording` セクション、日本語コメントを確認 |
+| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 82,841 バイト |
 
 これはローカル検証です。Paper サーバーへのインストール、実サーバー上でのコマンド実行、
 GitHub Actions の実行はこの時点では未検証です。

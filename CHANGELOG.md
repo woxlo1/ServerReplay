@@ -23,6 +23,8 @@
 - `recording.enabled` と `recording.buffer-capacity` の型付き読み込みと検証（デフォルトは記録無効・容量 8192）。
 - Bukkit 非依存の `EventRecorder` と `RecordingListener`（参加・退出・ブロック破壊・ブロック設置）。
 - 設定で記録を開始・停止する `RecordingModule` と日本語のコンソールログ。
+- 不変な `RecordingSnapshot` / `PlayerSnapshot` と `SnapshotRecorder`（`SNAPSHOT` イベントとして記録）。
+- `BukkitSnapshotSource` と `SnapshotTask` による定期取得（`recording.snapshot-interval-ticks`、既定 100 tick）。
 
 ### Not implemented
 
