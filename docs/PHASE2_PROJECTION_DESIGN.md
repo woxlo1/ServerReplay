@@ -58,3 +58,17 @@ writer → reader → timeline → projector を一時ストリームと注入�
 - `stateAt()` がカーソルを動かさず、同じ時刻に同じ状態を返すこと。
 
 検証が完了するまで、プレイヤー向けの再生機能が利用可能とは記載しない。
+
+## 検証結果（PR #18）
+
+PR #18 は 2026-11-24T09:51:55Z に `main` へマージされました。head は `ce78443`、マージコミットは `05917925985f78513f0e9cd946e33bd6690a5e91` です。ASCII junction `C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` から次のコマンドを実行しています。
+
+| コマンド | 結果 |
+|---|---|
+| `.\gradlew.bat test --console=plain --no-daemon` | `BUILD SUCCESSFUL in 20s`。109 件すべて PASSED。 |
+| `.\gradlew.bat clean build --rerun-tasks --console=plain --no-daemon` | `BUILD SUCCESSFUL in 37s`。26 スイート / 109 テスト / failures 0 / errors 0 / skipped 0。 |
+| `git diff --check` | 異常なし。 |
+
+PR の必須チェックは `build` が 1m0s（run `45369223461` / job `138358833502`）、`test` が 54s（run `45369223435` / job `138358833557`）で pass しました。マージ後の `main` では Build run `45369234965`（1m17s）と Test run `45369234970`（1m18s）が success です。
+
+この検証はサーバーなしのデータ処理に限定されます。Paper サーバー、Bukkit モック、ブラウザ、E2E、full integration suite、`/replay` コマンドは未実行です。
