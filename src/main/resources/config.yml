@@ -1,6 +1,6 @@
 # ServerReplay の設定
 # 記録設定は Phase 1 のメモリ上バッファと、任意のファイル保存を対象とします。
-# 再生・解析の設定は、それぞれ実装と同時に追加します。
+# 解析の設定は、実装と同時に追加します。
 
 general:
   # true にすると詳細ログ（DEBUG）を出力します。
@@ -18,3 +18,14 @@ recording:
   # true にすると records/ 配下へ .srr ファイルを書き出します。デフォルトは false です。
   # 保存は記録が有効な場合のみ行われ、停止時にファイルを完成させます。
   storage-enabled: false
+
+replay:
+  # false の場合はリプレイ再生モジュールを初期化しません。デフォルトは false です。
+  enabled: false
+  # 再生更新間隔（tick）。1 〜 20 を指定します。デフォルトは 1 です。
+  tick-interval-ticks: 1
+  # /sr replay start でファイル名を省略した場合に使うファイル名。
+  # 未設定の場合は省略時にエラーとなります。英数字、'-'、'_' と '.srr' のみ許可します。
+  # default-file: server_01.srr
+  # 読み込む .srr ファイルの上限（MiB）。デフォルトは 64 です。
+  max-file-size-mib: 64

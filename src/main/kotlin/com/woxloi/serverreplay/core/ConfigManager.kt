@@ -36,6 +36,10 @@ class ConfigManager(private val plugin: JavaPlugin) {
         private const val RECORDING_BUFFER_CAPACITY_KEY = "recording.buffer-capacity"
         private const val SNAPSHOT_INTERVAL_KEY = "recording.snapshot-interval-ticks"
         private const val STORAGE_ENABLED_KEY = "recording.storage-enabled"
+        private const val REPLAY_ENABLED_KEY = "replay.enabled"
+        private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
+        private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
+        private const val REPLAY_MAX_FILE_SIZE_KEY = "replay.max-file-size-mib"
 
         /** FileConfiguration から型付きパーサーへ渡す値だけを取り出す。テストからも呼べる。 */
         internal fun valuesFrom(config: FileConfiguration): Map<String, Any?> = mapOf(
@@ -44,6 +48,10 @@ class ConfigManager(private val plugin: JavaPlugin) {
             RECORDING_BUFFER_CAPACITY_KEY to config.get(RECORDING_BUFFER_CAPACITY_KEY),
             SNAPSHOT_INTERVAL_KEY to config.get(SNAPSHOT_INTERVAL_KEY),
             STORAGE_ENABLED_KEY to config.get(STORAGE_ENABLED_KEY),
+            REPLAY_ENABLED_KEY to config.get(REPLAY_ENABLED_KEY),
+            REPLAY_TICK_INTERVAL_KEY to config.get(REPLAY_TICK_INTERVAL_KEY),
+            REPLAY_DEFAULT_FILE_KEY to config.get(REPLAY_DEFAULT_FILE_KEY),
+            REPLAY_MAX_FILE_SIZE_KEY to config.get(REPLAY_MAX_FILE_SIZE_KEY),
         )
     }
 }

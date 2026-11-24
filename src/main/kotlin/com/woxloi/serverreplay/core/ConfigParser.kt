@@ -12,12 +12,24 @@ object ConfigParser {
     private const val RECORDING_BUFFER_CAPACITY_KEY = "recording.buffer-capacity"
     private const val SNAPSHOT_INTERVAL_KEY = "recording.snapshot-interval-ticks"
     private const val STORAGE_ENABLED_KEY = "recording.storage-enabled"
+    private const val REPLAY_ENABLED_KEY = "replay.enabled"
+    private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
+    private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
+    private const val REPLAY_MAX_FILE_SIZE_KEY = "replay.max-file-size-mib"
 
     private const val DEFAULT_DEBUG = false
     private const val DEFAULT_RECORDING_ENABLED = false
     private const val DEFAULT_RECORDING_BUFFER_CAPACITY = 8192
     private const val DEFAULT_SNAPSHOT_INTERVAL_TICKS = 100
     private const val DEFAULT_STORAGE_ENABLED = false
+    private const val DEFAULT_REPLAY_ENABLED = false
+    private const val DEFAULT_REPLAY_TICK_INTERVAL_TICKS = 1
+    private const val DEFAULT_REPLAY_MAX_FILE_SIZE_MIB = 64
+    private const val REPLAY_TICK_INTERVAL_MIN = 1
+    private const val REPLAY_TICK_INTERVAL_MAX = 20
+    private const val REPLAY_FILE_NAME_FORMAT = "[A-Za-z0-9_-]+\\.srr"
+
+    private val replayFileNamePattern = Regex("^" + REPLAY_FILE_NAME_FORMAT + "$")
 
     fun parse(values: Map<String, Any?>): ConfigLoadResult {
         val debug = booleanValue(values, DEBUG_KEY, DEFAULT_DEBUG)
@@ -35,6 +47,37 @@ object ConfigParser {
         val storageEnabled = booleanValue(values, STORAGE_ENABLED_KEY, DEFAULT_STORAGE_ENABLED)
             ?: return ConfigLoadResult.Failure("$STORAGE_ENABLED_KEY は true または false で指定してください。")
 
+        val replayEnabled = booleanValue(values, REPLAY_ENABLED_KEY, DEFAULT_REPLAY_ENABLED)
+            ?: return ConfigLoadResult.Failure("$REPLAY_ENABLED_KEY は true または false で指定してください。")
+
+        val replayTickInterval = intInRangeValue(
+            values,
+            REPLAY_TICK_INTERVAL_KEY,
+            DEFAULT_REPLAY_TICK_INTERVAL_TICKS,
+            REPLAY_TICK_INTERVAL_MIN,
+            REPLAY_TICK_INTERVAL_MAX,
+        ) ?: return ConfigLoadResult.Failure(
+            "$REPLAY_TICK_INTERVAL_KEY は $REPLAY_TICK_INTERVAL_MIN 〜 $REPLAY_TICK_INTERVAL_MAX の整数で指定してください。",
+        )
+
+        val rawDefaultFile = values[REPLAY_DEFAULT_FILE_KEY]
+        if (rawDefaultFile != null &&
+            (rawDefaultFile !is String || !replayFileNamePattern.matches(rawDefaultFile))
+        ) {
+            return ConfigLoadResult.Failure(
+                "$REPLAY_DEFAULT_FILE_KEY は $REPLAY_FILE_NAME_FORMAT 形式で指定してください。",
+            )
+        }
+        val replayDefaultFile = rawDefaultFile as? String
+
+        val replayMaxFileSizeMib = intValue(
+            values,
+            REPLAY_MAX_FILE_SIZE_KEY,
+            DEFAULT_REPLAY_MAX_FILE_SIZE_MIB,
+        ) ?: return ConfigLoadResult.Failure(
+            "$REPLAY_MAX_FILE_SIZE_KEY は 1 以上の整数で指定してください。",
+        )
+
         return ConfigLoadResult.Success(
             ServerReplayConfig(
                 debug = debug,
@@ -42,6 +85,10 @@ object ConfigParser {
                 recordingBufferCapacity = capacity,
                 snapshotIntervalTicks = snapshotInterval,
                 storageEnabled = storageEnabled,
+                replayEnabled = replayEnabled,
+                replayTickIntervalTicks = replayTickInterval,
+                replayDefaultFile = replayDefaultFile,
+                replayMaxFileSizeMib = replayMaxFileSizeMib,
             )
         )
     }
@@ -54,6 +101,18 @@ object ConfigParser {
     private fun intValue(values: Map<String, Any?>, key: String, default: Int): Int? {
         val raw = values[key] ?: return default
         if (raw !is Int || raw < 1) return null
+        return raw
+    }
+
+    private fun intInRangeValue(
+        values: Map<String, Any?>,
+        key: String,
+        default: Int,
+        min: Int,
+        max: Int,
+    ): Int? {
+        val raw = values[key] ?: return default
+        if (raw !is Int || raw < min || raw > max) return null
         return raw
     }
 }

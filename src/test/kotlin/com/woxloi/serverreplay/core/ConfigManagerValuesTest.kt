@@ -20,14 +20,27 @@ class ConfigManagerValuesTest {
               buffer-capacity: 8192
               snapshot-interval-ticks: 20
               storage-enabled: true
+            replay:
+              enabled: true
+              tick-interval-ticks: 4
+              default-file: server_01.srr
+              max-file-size-mib: 32
             """.trimIndent()
         )
 
         val values = ConfigManager.valuesFrom(yaml)
         assertEquals(true, values["recording.storage-enabled"])
+        assertEquals(true, values["replay.enabled"])
+        assertEquals(4, values["replay.tick-interval-ticks"])
+        assertEquals("server_01.srr", values["replay.default-file"])
+        assertEquals(32, values["replay.max-file-size-mib"])
 
         val result = ConfigParser.parse(values)
         assertTrue(result is ConfigLoadResult.Success)
         assertEquals(true, result.config.storageEnabled)
+        assertEquals(true, result.config.replayEnabled)
+        assertEquals(4, result.config.replayTickIntervalTicks)
+        assertEquals("server_01.srr", result.config.replayDefaultFile)
+        assertEquals(32, result.config.replayMaxFileSizeMib)
     }
 }
