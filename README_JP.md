@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション）が実装されています。
+Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）が実装されています。
 
 ### 実装済み
 
@@ -61,9 +61,10 @@ Phase 2 のサーバー不要スライスで実装済みのもの（コマンド
 - `ReplaySnapshotEntry` / `ReplaySnapshotIndex`：`SNAPSHOT` イベントから指定時刻以前の最新スナップショットを検索（同刻は連番が後のものを採用）
 - `ReplayFrame`：経過時刻、その時刻までに新たに再生すべきイベント、その時点のスナップショットの不変データ
 - `ReplaySession`：タイムライン・カーソル・スナップショット索引を統合し、注入された時刻からフレームを生成
-- 上記の単体テスト 37 件を追加し、全 101 件が成功（PR #11 / #13 / #15）
+- `ReplayStateProjector`：スナップショットへ参加・退出・ブロック配置／破壊を適用した状態を導出。`ReplaySession.stateAt()` から取得可能
+- 上記の単体テスト 45 件を追加し、全 109 件が成功（PR #11 / #13 / #15 / #18）
 
-詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md) を参照してください。
+詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md) を参照してください。
 
 ### 未実装
 
