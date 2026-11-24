@@ -49,3 +49,17 @@ writer → reader → timeline → cursor を一時ストリームと注入時�
 - 破損した `.srr` が `RecordingFormatException` として拒否されること。
 
 検証が完了するまで、再生機能を「利用可能」とは記載しない。
+
+## 検証結果（PR #11）
+
+PR #11 はマージコミット `82dfba2` で `main` へ統合されました。ASCII junction `C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` から次のコマンドを実行しています。
+
+| コマンド | 結果 |
+|---|---|
+| `.\gradlew.bat clean build --rerun-tasks --console=plain --no-daemon` | `BUILD SUCCESSFUL in 34s`。23 スイート / 86 テスト / failures 0 / errors 0 / skipped 0。 |
+| `.\gradlew.bat test --console=plain --no-daemon` | `BUILD SUCCESSFUL in 22s`。86 件すべて PASSED。 |
+| `git diff --check` | 異常なし。 |
+
+PR の必須チェックは `build` が 43 秒、`test` が 51 秒で pass しました。マージ後の `main` では Build run `45363530325`（1m0s）と Test run `45363530170`（1m21s）が success です。
+
+この検証はサーバーなしのデータ処理に限定されます。Paper サーバー、Bukkit モック、ブラウザ、E2E、full integration suite、`/replay` コマンドは未実行です。

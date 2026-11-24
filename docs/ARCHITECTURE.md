@@ -73,19 +73,17 @@ ServerReplay
 モジュール間の直接参照は持たせず、依存はコンストラクタで明示的に注入します。
 `ConfigParser` と `SubcommandRegistry` は Bukkit に依存しないため、サーバーなしでテストできます。
 
-## 今後追加するパッケージ
+## パッケージの追加状況
 
-次のパッケージは、対応する実装を追加する時点で作成します。Phase 0 では作成しません。
+`recording` とその下の `format` / `storage` は Phase 1 で追加済みです。`replay` は Phase 2 の初期スライスとして追加済みです。タイムラインは独立パッケージではなく `replay` に配置しています。
 
-| パッケージ | 担当フェーズ | 目的 |
-|---|---|---|
-| `recording` | Phase 1 | イベント取得、スナップショット、バッファ |
-| `storage` | Phase 1 | 独自バイナリ形式、圧縮、メタデータ |
-| `replay` | Phase 2 | 再生セッションと再生制御 |
-| `timeline` | Phase 2 / 3 | タイムラインとイベント順序 |
-| `debugger` | Phase 3 | Inspector、Event Trace、Breakpoint |
-| `world` | Phase 4 | 隔離環境でのワールド再構築 |
-| `analytics` / `combat` | Phase 5 | 統計とヒートマップ |
-| `camera` / `search` | Phase 6 | カメラワークと検索 |
-| `api` | Phase 7 | 外部プラグイン向け公開 API |
-| `integration` | Phase 8 | マルチサーバー連携 |
+| パッケージ | 担当フェーズ | 状況 | 目的 |
+|---|---|---|---|
+| `recording` / `recording.format` / `recording.storage` | Phase 1 | 追加済み | イベント取得、スナップショット、バッファ、独自バイナリ形式、保存 |
+| `replay` | Phase 2 | 初期スライス追加済み | タイムライン、再生カーソル、再生状態（サーバー統合とセッションは未実装） |
+| `debugger` | Phase 3 | 未追加 | Inspector、Event Trace、Breakpoint |
+| `world` | Phase 4 | 未追加 | 隔離環境でのワールド再構築 |
+| `analytics` / `combat` | Phase 5 | 未追加 | 統計とヒートマップ |
+| `camera` / `search` | Phase 6 | 未追加 | カメラワークと検索 |
+| `api` | Phase 7 | 未追加 | 外部プラグイン向け公開 API |
+| `integration` | Phase 8 | 未追加 | マルチサーバー連携 |
