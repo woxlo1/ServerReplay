@@ -40,3 +40,17 @@ writer → reader → timeline → snapshot index を一時ストリームで往
 - 外部リストを変更しても索引が変わらないこと。
 
 検証が完了するまで、プレイヤー向けの再生機能が利用可能とは記載しない。
+
+## 検証結果（PR #13）
+
+PR #13 はマージコミット `d0b68c` で `main` へ統合されました。ASCII junction `C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` から次のコマンドを実行しています。
+
+| コマンド | 結果 |
+|---|---|
+| `.\gradlew.bat test --console=plain --no-daemon` | `BUILD SUCCESSFUL in 26s`。94 件すべて PASSED。 |
+| `.\gradlew.bat clean build --rerun-tasks --console=plain --no-daemon` | `BUILD SUCCESSFUL in 44s`。24 スイート / 94 テスト / failures 0 / errors 0 / skipped 0。 |
+| `git diff --check` | 異常なし。 |
+
+PR の必須チェックは `build` が 57 秒、`test` が 54 秒で pass しました。マージ後の `main` では Build run `45365066537`（1m20s）と Test run `45365066368`（1m5s）が success です。
+
+この検証はサーバーなしのデータ処理に限定されます。Paper サーバー、Bukkit モック、ブラウザ、E2E、full integration suite、`/replay` コマンドは未実行です。
