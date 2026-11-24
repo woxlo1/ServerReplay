@@ -1,0 +1,42 @@
+package com.woxloi.serverreplay.replay
+
+/**
+ * スナップショットと記録済みイベントから導いたサーバー不要の状態。
+ *
+ * 実ワールドを保持せず、記録に存在する情報だけを不変データとして保持する。
+ * [blockChanges] の null は破壊済み、文字列は配置されたブロック種別を表す。
+ */
+data class ReplayProjectedState(
+    /** 起点となったスナップショットの記録時刻（ナノ秒）。 */
+    val snapshotTimestampNanos: Long,
+
+    /** スナップショットのワールド名。 */
+    val world: String,
+
+    /** スナップショットのワールド時刻（tick）。 */
+    val timeTicks: Long,
+
+    /** スナップショットの降雨状態。 */
+    val raining: Boolean,
+
+    /** スナップショットの雷雨状態。 */
+    val thundering: Boolean,
+
+    /** 投影時点に存在するプレイヤー名。 */
+    val playerNames: Set<String>,
+
+    /** 座標ごとのブロック変更。 */
+    val blockChanges: Map<ReplayBlockPosition, String?>,
+
+    /** 適用したイベント数。 */
+    val appliedEventCount: Int,
+
+    /** 適用対象外として無視したイベント数。 */
+    val ignoredEventCount: Int,
+) {
+    init {
+        require(world.isNotBlank()) { "投影状態のワールド名は空にできません。" }
+        require(appliedEventCount >= 0) { "適用イベント数は 0 以上でなければなりません。" }
+        require(ignoredEventCount >= 0) { "無視イベント数は 0 以上でなければなりません。" }
+    }
+}

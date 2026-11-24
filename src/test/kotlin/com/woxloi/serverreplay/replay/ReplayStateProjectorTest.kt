@@ -1,0 +1,274 @@
+package com.woxloi.serverreplay.replay
+
+import com.woxloi.serverreplay.recording.EventRecorder
+import com.woxloi.serverreplay.recording.PlayerSnapshot
+import com.woxloi.serverreplay.recording.RecordingEvent
+import com.woxloi.serverreplay.recording.RecordingSnapshot
+import com.woxloi.serverreplay.recording.SnapshotRecorder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** スナップショットとイベントからの状態投影を確認する。 */
+class ReplayStateProjectorTest {
+
+    @Test
+    fun `スナップショットから初期状態を構築する`() {
+        val state = ReplayStateProjector.project(snapshot(), emptyList())
+
+        assertEquals(10L, state.snapshotTimestampNanos)
+        assertEquals("world", state.world)
+        assertEquals(100L, state.timeTicks)
+        assertTrue(state.raining)
+        assertFalse(state.thundering)
+        assertEquals(setOf("a", "b"), state.playerNames)
+        assertTrue(state.blockChanges.isEmpty())
+        assertEquals(0, state.appliedEventCount)
+        assertEquals(0, state.ignoredEventCount)
+    }
+
+    @Test
+    fun `参加と退出でプレイヤー集合を更新する`() {
+        val events = listOf(join(1L, 20L, "c"), quit(2L, 30L, "a"))
+        val state = ReplayStateProjector.project(snapshot(), events)
+
+        assertEquals(setOf("b", "c"), state.playerNames)
+        assertEquals(2, state.appliedEventCount)
+        assertEquals(0, state.ignoredEventCount)
+    }
+
+    @Test
+    fun `配置と破壊でブロック変更を記録する`() {
+        val events = listOf(
+            place(1L, 20L, "STONE", 1, 2, 3),
+            breakBlock(2L, 30L, 1, 2, 3),
+            place(3L, 40L, "DIRT", 4, 5, 6),
+        )
+        val state = ReplayStateProjector.project(snapshot(), events)
+
+        assertEquals(
+            mapOf(
+                ReplayBlockPosition(1, 2, 3) to null,
+                ReplayBlockPosition(4, 5, 6) to "DIRT",
+            ),
+            state.blockChanges,
+        )
+        assertEquals(3, state.appliedEventCount)
+    }
+
+    @Test
+    fun `他ワールド未知種別スナップショットは無視する`() {
+        val base = snapshot()
+        val events = listOf(
+            join(1L, 20L, "other", world = "nether"),
+            RecordingEvent(2L, 30L, "CUSTOM", "world"),
+            snapshotEvent(3L, 40L, base),
+        )
+        val state = ReplayStateProjector.project(base, events)
+
+        assertEquals(setOf("a", "b"), state.playerNames)
+        assertTrue(state.blockChanges.isEmpty())
+        assertEquals(0, state.appliedEventCount)
+        assertEquals(3, state.ignoredEventCount)
+    }
+
+    @Test
+    fun `必須情報不足と不正値は連番を含む日本語エラーを返す`() {
+        val base = snapshot()
+
+        val missingPlayer = assertFailsWith<IllegalArgumentException> {
+            ReplayStateProjector.project(
+                base,
+                listOf(join(7L, 20L, "")),
+            )
+        }
+        assertTrue(missingPlayer.message!!.contains("player"))
+        assertTrue(missingPlayer.message!!.contains("7"))
+
+        val missingType = assertFailsWith<IllegalArgumentException> {
+            ReplayStateProjector.project(
+                base,
+                listOf(
+                    RecordingEvent(
+                        8L,
+                        20L,
+                        EventRecorder.TYPE_BLOCK_PLACE,
+                        "world",
+                        mapOf("x" to "1", "y" to "2", "z" to "3"),
+                    ),
+                ),
+            )
+        }
+        assertTrue(missingType.message!!.contains("block_type"))
+        assertTrue(missingType.message!!.contains("8"))
+
+        val badCoordinate = assertFailsWith<IllegalArgumentException> {
+            ReplayStateProjector.project(
+                base,
+                listOf(
+                    RecordingEvent(
+                        9L,
+                        20L,
+                        EventRecorder.TYPE_BLOCK_BREAK,
+                        "world",
+                        mapOf("x" to "oops", "y" to "2", "z" to "3"),
+                    ),
+                ),
+            )
+        }
+        assertTrue(badCoordinate.message!!.contains("座標"))
+        assertTrue(badCoordinate.message!!.contains("9"))
+    }
+
+    @Test
+    fun `連番が単調でないイベント列は拒否する`() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            ReplayStateProjector.project(
+                snapshot(),
+                listOf(join(2L, 20L, "c"), quit(1L, 30L, "a")),
+            )
+        }
+
+        assertTrue(error.message!!.contains("連番"))
+        assertTrue(error.message!!.contains("1"))
+    }
+
+    @Test
+    fun `入力リストを変更しても投影状態は変わらない`() {
+        val players = mutableListOf(player("a"))
+        val base = RecordingSnapshot(10L, "world", 100L, false, false, players)
+        val events = mutableListOf(join(1L, 20L, "b"))
+
+        val state = ReplayStateProjector.project(base, events)
+        players.clear()
+        events.clear()
+
+        assertEquals(setOf("a", "b"), state.playerNames)
+        assertEquals(1, state.appliedEventCount)
+    }
+
+    @Test
+    fun `stateAt は対象スナップショット以降のイベントを適用しカーソルを動かさない`() {
+        val first = snapshot()
+        val second = RecordingSnapshot(40L, "world", 200L, false, true, listOf(player("b")))
+        val timeline = ReplayTimeline(
+            "session",
+            0L,
+            listOf(
+                snapshotEvent(0L, 10L, first),
+                join(1L, 20L, "c"),
+                place(2L, 30L, "STONE", 1, 2, 3),
+                snapshotEvent(3L, 40L, second),
+                quit(4L, 50L, "b"),
+            ),
+        )
+        val session = ReplaySession(timeline)
+
+        val early = session.stateAt(15L)!!
+        assertEquals(setOf("a", "b", "c"), early.playerNames)
+        assertTrue(early.blockChanges.isEmpty())
+        assertEquals(1, early.appliedEventCount)
+        assertEquals(1, early.ignoredEventCount)
+
+        val middle = session.stateAt(25L)!!
+        assertEquals(setOf("a", "b", "c"), middle.playerNames)
+        assertEquals("STONE", middle.blockChanges[ReplayBlockPosition(1, 2, 3)])
+        assertEquals(2, middle.appliedEventCount)
+
+        val afterSecond = session.stateAt(45L)!!
+        assertEquals(40L, afterSecond.snapshotTimestampNanos)
+        assertEquals(200L, afterSecond.timeTicks)
+        assertTrue(afterSecond.playerNames.isEmpty())
+        assertTrue(afterSecond.blockChanges.isEmpty())
+        assertEquals(1, afterSecond.appliedEventCount)
+        assertEquals(1, afterSecond.ignoredEventCount)
+
+        assertTrue(session.stateAt(55L)!!.playerNames.isEmpty())
+        assertEquals(ReplayState.IDLE, session.state)
+        assertEquals(-1, session.currentIndex())
+        assertFailsWith<IllegalArgumentException> { session.stateAt(-1L) }
+    }
+
+    private fun player(name: String) = PlayerSnapshot(
+        uuid = "uuid-$name",
+        name = name,
+        x = 0.0,
+        y = 0.0,
+        z = 0.0,
+        yaw = 0f,
+        pitch = 0f,
+    )
+
+    private fun snapshot(
+        players: List<PlayerSnapshot> = listOf(player("a"), player("b")),
+    ) = RecordingSnapshot(10L, "world", 100L, true, false, players)
+
+    private fun join(
+        sequence: Long,
+        timestampNanos: Long,
+        name: String,
+        world: String? = "world",
+    ) = RecordingEvent(
+        sequence,
+        timestampNanos,
+        EventRecorder.TYPE_PLAYER_JOIN,
+        world,
+        mapOf("player" to name),
+    )
+
+    private fun quit(
+        sequence: Long,
+        timestampNanos: Long,
+        name: String,
+        world: String? = "world",
+    ) = RecordingEvent(
+        sequence,
+        timestampNanos,
+        EventRecorder.TYPE_PLAYER_QUIT,
+        world,
+        mapOf("player" to name),
+    )
+
+    private fun place(
+        sequence: Long,
+        timestampNanos: Long,
+        type: String,
+        x: Int,
+        y: Int,
+        z: Int,
+    ) = RecordingEvent(
+        sequence,
+        timestampNanos,
+        EventRecorder.TYPE_BLOCK_PLACE,
+        "world",
+        mapOf("block_type" to type, "x" to x.toString(), "y" to y.toString(), "z" to z.toString()),
+    )
+
+    private fun breakBlock(
+        sequence: Long,
+        timestampNanos: Long,
+        x: Int,
+        y: Int,
+        z: Int,
+    ) = RecordingEvent(
+        sequence,
+        timestampNanos,
+        EventRecorder.TYPE_BLOCK_BREAK,
+        "world",
+        mapOf("x" to x.toString(), "y" to y.toString(), "z" to z.toString()),
+    )
+
+    private fun snapshotEvent(
+        sequence: Long,
+        timestampNanos: Long,
+        snapshot: RecordingSnapshot,
+    ) = RecordingEvent(
+        sequence,
+        timestampNanos,
+        SnapshotRecorder.TYPE_SNAPSHOT,
+        snapshot.world,
+        snapshot.toFields(),
+    )
+}

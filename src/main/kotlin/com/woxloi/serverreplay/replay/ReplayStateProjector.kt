@@ -1,0 +1,103 @@
+package com.woxloi.serverreplay.replay
+
+import com.woxloi.serverreplay.recording.EventRecorder
+import com.woxloi.serverreplay.recording.RecordingEvent
+import com.woxloi.serverreplay.recording.RecordingSnapshot
+import com.woxloi.serverreplay.recording.SnapshotRecorder
+
+/**
+ * スナップショットへ記録済みイベントを順に適用し、サーバー不要の状態を導出する変換処理。
+ *
+ * Bukkit のワールドやエンティティは変更せず、記録に存在する値だけを扱う。
+ */
+object ReplayStateProjector {
+
+    private const val FIELD_PLAYER = "player"
+    private const val FIELD_BLOCK_TYPE = "block_type"
+    private const val FIELD_X = "x"
+    private const val FIELD_Y = "y"
+    private const val FIELD_Z = "z"
+
+    /** [snapshot] を起点として [events] を順に適用する。 */
+    fun project(
+        snapshot: RecordingSnapshot,
+        events: List<RecordingEvent>,
+    ): ReplayProjectedState {
+        val players = LinkedHashSet<String>()
+        snapshot.players.forEach { players.add(it.name) }
+
+        val blocks = LinkedHashMap<ReplayBlockPosition, String?>()
+        var applied = 0
+        var ignored = 0
+        var previousSequence = -1L
+
+        events.forEach { event ->
+            require(event.sequence > previousSequence) {
+                "イベント連番が単調ではありません: ${event.sequence}"
+            }
+            previousSequence = event.sequence
+
+            if (event.world != null && event.world != snapshot.world) {
+                ignored++
+                return@forEach
+            }
+
+            when (event.type) {
+                SnapshotRecorder.TYPE_SNAPSHOT -> ignored++
+                EventRecorder.TYPE_PLAYER_JOIN -> {
+                    players.add(playerName(event))
+                    applied++
+                }
+                EventRecorder.TYPE_PLAYER_QUIT -> {
+                    players.remove(playerName(event))
+                    applied++
+                }
+                EventRecorder.TYPE_BLOCK_BREAK -> {
+                    blocks[position(event)] = null
+                    applied++
+                }
+                EventRecorder.TYPE_BLOCK_PLACE -> {
+                    blocks[position(event)] = blockType(event)
+                    applied++
+                }
+                else -> ignored++
+            }
+        }
+
+        return ReplayProjectedState(
+            snapshotTimestampNanos = snapshot.timestampNanos,
+            world = snapshot.world,
+            timeTicks = snapshot.timeTicks,
+            raining = snapshot.raining,
+            thundering = snapshot.thundering,
+            playerNames = players.toSet(),
+            blockChanges = blocks.toMap(),
+            appliedEventCount = applied,
+            ignoredEventCount = ignored,
+        )
+    }
+
+    private fun playerName(event: RecordingEvent): String =
+        event.fields[FIELD_PLAYER]?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException(
+                "プレイヤーイベントの player 情報が不正です: ${event.sequence}",
+            )
+
+    private fun blockType(event: RecordingEvent): String =
+        event.fields[FIELD_BLOCK_TYPE]?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException(
+                "ブロック配置イベントの block_type が不正です: ${event.sequence}",
+            )
+
+    private fun position(event: RecordingEvent): ReplayBlockPosition = ReplayBlockPosition(
+        x = coordinate(event, FIELD_X),
+        y = coordinate(event, FIELD_Y),
+        z = coordinate(event, FIELD_Z),
+    )
+
+    private fun coordinate(event: RecordingEvent, key: String): Int =
+        event.fields[key]?.toIntOrNull()
+            ?: throw IllegalArgumentException(
+                "ブロックイベントの座標が不正です: ${event.sequence} / $key",
+            )
+}
