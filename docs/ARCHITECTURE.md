@@ -75,12 +75,12 @@ ServerReplay
 
 ## パッケージの追加状況
 
-`recording` とその下の `format` / `storage` は Phase 1 で追加済みです。`replay` は Phase 2 の初期スライスとして追加済みです。タイムラインは独立パッケージではなく `replay` に配置しています。
+`recording` とその下の `format` / `storage` は Phase 1 で追加済みです。`replay` は Phase 2 のサーバー不要コアとして追加済みです。タイムライン、再生カーソル、スナップショット索引、再生セッションは独立パッケージではなく `replay` に配置しています。
 
 | パッケージ | 担当フェーズ | 状況 | 目的 |
 |---|---|---|---|
 | `recording` / `recording.format` / `recording.storage` | Phase 1 | 追加済み | イベント取得、スナップショット、バッファ、独自バイナリ形式、保存 |
-| `replay` | Phase 2 | 初期スライス追加済み | タイムライン、再生カーソル、再生状態（サーバー統合とセッションは未実装） |
+| `replay` | Phase 2 | サーバー不要コア追加済み | タイムライン、再生カーソル、状態遷移、スナップショット索引、再生セッション（サーバー統合と実再生は未実装） |
 | `debugger` | Phase 3 | 未追加 | Inspector、Event Trace、Breakpoint |
 | `world` | Phase 4 | 未追加 | 隔離環境でのワールド再構築 |
 | `analytics` / `combat` | Phase 5 | 未追加 | 統計とヒートマップ |
