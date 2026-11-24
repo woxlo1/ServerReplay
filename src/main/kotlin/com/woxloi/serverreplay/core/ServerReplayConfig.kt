@@ -12,6 +12,9 @@ data class ServerReplayConfig(
 
     /** スナップショットの取得間隔（tick）。1 以上。 */
     val snapshotIntervalTicks: Int,
+
+    /** 記録をファイルへ保存するか。デフォルトは false。 */
+    val storageEnabled: Boolean,
 )
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */
