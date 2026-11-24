@@ -44,6 +44,26 @@ at org.bukkit.plugin.java.PluginClassLoader.loadClass0(PluginClassLoader.java:20
 サーバー上の日本語ログは Windows コンソールの符号化により `?` として表示されましたが、
 ソースとテスト上のメッセージは日本語です。
 
+## コマンドと長時間稼働の検証（2026-11-24）
+
+マージ後 `main` 相当のビルドを使い、コンソールからコマンドを入力して約 39 秒間稼働させました。
+
+| 項目 | 結果 |
+|---|---|
+| `serverreplay help` | 区切り線と `/serverreplay help` / `/serverreplay reload` / `/serverreplay status` を表示 |
+| `sr status` | `サーバー情報: 0.1.0-SNAPSHOT / 有効モジュール: configuration, command, recording / デバッグログ: 無効` を表示 |
+| `serverreplay reload` | 設定再読み込みログと完了メッセージを表示。終了コード 0 |
+| `sr unknownsub` | `不明なサブコマンド: unknownsub` を表示。サーバーは停止しない |
+| サーバー停止 | `SERVER_EXITED code=0` |
+| 保存ファイル | `plugins/ServerReplay/records/server.srr`、2,977 バイト |
+| リーダー検証 | `session=server`、`events=18`、先頭イベントは `SNAPSHOT`（world `smoke`） |
+| 保存ログ | `記録を保存しました（イベント数: 18）: plugins\ServerReplay\records\server.srr` |
+
+`server.srr` のイベント数は 3 回目のスモーク（10 件）より増えており、
+約 39 秒間の稼働中もスナップショットが蓄積され、停止時に正しく完成しました。
+入力したのはいずれもコンソールからのコマンドです。プレイヤー権限の拒否経路や、
+実プレイヤーによる参加・ブロック操作イベントはまだ検証していません。
+
 ## 実行環境
 
 - Paper 1.21.8 build 60（安定版、SHA-256 は上記）
@@ -66,10 +86,15 @@ jar tf build\libs\ServerReplay-0.1.0-SNAPSHOT.jar | Select-String 'kotlin/jvm/in
 # 実サーバー起動・停止
 powershell -NoProfile -ExecutionPolicy Bypass -File run-smoke.ps1
 
+# コマンド入力と長時間稼働（一時スクリプト）
+powershell -NoProfile -ExecutionPolicy Bypass -File run-commands-smoke.ps1
+
 # 保存ファイルの読み戻し
 javac -cp ServerReplay-0.1.0-SNAPSHOT.jar -d . VerifySrr.java
 java -cp 'ServerReplay-0.1.0-SNAPSHOT.jar;.' VerifySrr plugins\ServerReplay\records\server.srr
 ```
 
 `run-smoke.ps1` は.NET の `ProcessStartInfo` で Java 21 を起動し、`Done` を待ってから
-8 秒待機し、`stop` を標準入力へ送る一時スクリプトです。リポジトリには含めません。
+8 秒待機し、`stop` を標準入力へ送る一時スクリプトです。
+`run-commands-smoke.ps1` は同じ起動処理の後、4 つのコマンドを順に送り、
+30 秒待機してから `stop` を送ります。どちらもリポジトリには含めません。
