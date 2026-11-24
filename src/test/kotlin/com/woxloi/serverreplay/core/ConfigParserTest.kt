@@ -39,6 +39,7 @@ class ConfigParserTest {
         assertTrue(result is ConfigLoadResult.Success)
         assertEquals(false, result.config.recordingEnabled)
         assertEquals(8192, result.config.recordingBufferCapacity)
+        assertEquals(false, result.config.storageEnabled)
     }
 
     @Test
@@ -80,6 +81,17 @@ class ConfigParserTest {
         val invalid = ConfigParser.parse(mapOf("recording.snapshot-interval-ticks" to 0))
         assertTrue(invalid is ConfigLoadResult.Failure)
         assertTrue(invalid.reason.contains("recording.snapshot-interval-ticks"))
+    }
+
+    @Test
+    fun `ファイル保存の有効無効を扱う`() {
+        val enabled = ConfigParser.parse(mapOf("recording.storage-enabled" to true))
+        assertTrue(enabled is ConfigLoadResult.Success)
+        assertEquals(true, enabled.config.storageEnabled)
+
+        val invalid = ConfigParser.parse(mapOf("recording.storage-enabled" to "yes"))
+        assertTrue(invalid is ConfigLoadResult.Failure)
+        assertTrue(invalid.reason.contains("recording.storage-enabled"))
     }
 
     @Test
