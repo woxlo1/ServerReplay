@@ -1,0 +1,382 @@
+package com.woxloi.serverreplay.replay
+
+import com.woxloi.serverreplay.core.ConsoleMessages
+import com.woxloi.serverreplay.core.Messages
+import com.woxloi.serverreplay.core.PluginLogger
+import com.woxloi.serverreplay.core.ServerReplayConfig
+import com.woxloi.serverreplay.recording.format.RecordingFormatException
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
+
+/** コマンドから使う再生操作の境界。テストでは fake を注入できる。 */
+interface ReplayOperations {
+    fun statusMessage(): String
+
+    fun start(requestedFile: String?): ReplayActionResult
+
+    fun pause(): ReplayActionResult
+
+    fun stop(): ReplayActionResult
+
+    fun seek(millis: Long): ReplayActionResult
+
+    fun onConfigReloaded()
+}
+
+/** 再生操作の結果。メッセージは日本語カタログから取得済みである。 */
+sealed class ReplayActionResult {
+    abstract val message: String
+
+    data class Success(override val message: String) : ReplayActionResult()
+
+    data class Failure(override val message: String) : ReplayActionResult()
+}
+
+/** サービス全体の状態。コアの [ReplayState] よりも読み込みと失敗を含む。 */
+enum class ReplayServiceStatus {
+    DISABLED,
+    IDLE,
+    LOADING,
+    PLAYING,
+    PAUSED,
+    ENDED,
+    FAILED,
+}
+
+private sealed class ReplayLoadOutcome {
+    data class Success(val timeline: ReplayTimeline) : ReplayLoadOutcome()
+
+    data class Failure(val playerMessage: String, val consoleReason: String) : ReplayLoadOutcome()
+}
+
+/**
+ * ファイル読み込み、再生状態、スケジューラタスクを管理するサーバー側 service。
+ *
+ * Bukkit スケジューラは [ReplayScheduler] の境界越しに使い、service 自身は
+ * コアの決定論的な時間計算だけに依存する。状態変更はメインスレッドで行う。
+ */
+class ReplayService(
+    private val scheduler: ReplayScheduler,
+    private val configProvider: () -> ServerReplayConfig?,
+    private val recordsDirectory: File,
+    private val clock: () -> Long,
+    private val logger: PluginLogger,
+    private val sink: ReplayFrameSink = { _, _ -> },
+) : ReplayOperations {
+
+    @Volatile
+    private var status: ReplayServiceStatus = ReplayServiceStatus.DISABLED
+
+    @Volatile
+    private var generation = 0
+
+    private var runner: ReplayRunner? = null
+    private var fileName: String? = null
+    private var loadTask: ReplayTask? = null
+    private var completionTask: ReplayTask? = null
+    private var tickTask: ReplayTask? = null
+
+    /** 現在の状態を日本語で返す。 */
+    override fun statusMessage(): String = when (status) {
+        ReplayServiceStatus.DISABLED -> Messages.replayDisabled()
+        ReplayServiceStatus.LOADING -> Messages.replayLoadingStatus(fileName.orEmpty())
+        ReplayServiceStatus.FAILED -> Messages.replayFailedStatus()
+        else -> Messages.replayStatus(
+            runner?.state ?: ReplayState.IDLE,
+            elapsedMillis(),
+            fileName,
+        )
+    }
+
+    /** 指定ファイルを読み込んで再生する。一時停止中にファイル省略なら再開する。 */
+    override fun start(requestedFile: String?): ReplayActionResult {
+        val config = enabledConfig() ?: return ReplayActionResult.Failure(Messages.replayDisabled())
+        if (status == ReplayServiceStatus.LOADING) {
+            return ReplayActionResult.Failure(Messages.replayLoadingInProgress())
+        }
+        if (status == ReplayServiceStatus.PLAYING) {
+            return ReplayActionResult.Failure(Messages.replayAlreadyPlaying())
+        }
+        if (status == ReplayServiceStatus.PAUSED && requestedFile == null) {
+            return resume(config)
+        }
+
+        val name = requestedFile ?: config.replayDefaultFile
+        if (name == null) {
+            return ReplayActionResult.Failure(Messages.replayNoDefaultFile())
+        }
+        return beginLoad(name, config)
+    }
+
+    /** 再生中なら一時停止し、経過時刻を保持する。 */
+    override fun pause(): ReplayActionResult {
+        if (!enabled()) return ReplayActionResult.Failure(Messages.replayDisabled())
+        val active = runner ?: return ReplayActionResult.Failure(Messages.replayNotPlaying())
+        if (status != ReplayServiceStatus.PLAYING || active.state != ReplayState.PLAYING) {
+            return ReplayActionResult.Failure(Messages.replayNotPlaying())
+        }
+
+        active.pause()
+        cancelTickTask()
+        status = ReplayServiceStatus.PAUSED
+        logger.info(ConsoleMessages.replayPaused())
+        return ReplayActionResult.Success(Messages.replayPaused())
+    }
+
+    /** 一時停止中の再生を再開する。 */
+    fun resume(): ReplayActionResult {
+        val config = enabledConfig() ?: return ReplayActionResult.Failure(Messages.replayDisabled())
+        return resume(config)
+    }
+
+    /** タスクを先にキャンセルし、再生状態を初期化する。 */
+    override fun stop(): ReplayActionResult {
+        stopInternal()
+        logger.info(ConsoleMessages.replayStopped())
+        return ReplayActionResult.Success(Messages.replayStopped())
+    }
+
+    /** ミリ秒位置へ移動する。再生中なら続行し、一時停止中は停止を保つ。 */
+    override fun seek(millis: Long): ReplayActionResult {
+        val config = enabledConfig() ?: return ReplayActionResult.Failure(Messages.replayDisabled())
+        if (millis < 0) return ReplayActionResult.Failure(Messages.replaySeekArgument())
+        if (status == ReplayServiceStatus.LOADING) {
+            return ReplayActionResult.Failure(Messages.replayLoadingInProgress())
+        }
+
+        val active = runner ?: return ReplayActionResult.Failure(Messages.replayNotLoaded())
+        val nanos = try {
+            Math.multiplyExact(millis, MILLIS_TO_NANOS)
+        } catch (e: ArithmeticException) {
+            return ReplayActionResult.Failure(Messages.replaySeekOverflow())
+        }
+
+        try {
+            active.seekNanos(nanos)
+        } catch (e: IllegalArgumentException) {
+            return ReplayActionResult.Failure(Messages.replaySeekArgument())
+        } catch (e: IllegalStateException) {
+            return ReplayActionResult.Failure(Messages.replaySeekFailed())
+        }
+
+        status = when (active.state) {
+            ReplayState.IDLE -> ReplayServiceStatus.IDLE
+            ReplayState.PLAYING -> ReplayServiceStatus.PLAYING
+            ReplayState.PAUSED -> ReplayServiceStatus.PAUSED
+            ReplayState.ENDED -> ReplayServiceStatus.ENDED
+        }
+        if (status == ReplayServiceStatus.PLAYING && tickTask == null) {
+            scheduleTick(active, config)
+        }
+        logger.info(ConsoleMessages.replaySeeked(millis))
+        return ReplayActionResult.Success(Messages.replaySeeked(millis))
+    }
+
+    /** 設定再読み込み後に状態を破棄する。有効設定なら未再生状態へ戻る。 */
+    override fun onConfigReloaded() {
+        val hadState = runner != null || status != ReplayServiceStatus.DISABLED
+        cancelTasks()
+        generation++
+        runner = null
+        fileName = null
+        status = if (enabledConfig() != null) ReplayServiceStatus.IDLE else ReplayServiceStatus.DISABLED
+        if (hadState) {
+            logger.info(ConsoleMessages.replayReloadStopped())
+        }
+    }
+
+    /** プラグイン停止時にコールバックを残さず状態を破棄する。 */
+    fun shutdown() {
+        cancelTasks()
+        generation++
+        runner = null
+        fileName = null
+        status = ReplayServiceStatus.DISABLED
+    }
+
+    private fun enabled(): Boolean = configProvider()?.replayEnabled == true
+
+    private fun enabledConfig(): ServerReplayConfig? {
+        val config = configProvider()
+        return if (config?.replayEnabled == true) config else null
+    }
+
+    private fun beginLoad(name: String, config: ServerReplayConfig): ReplayActionResult {
+        cancelTasks()
+        generation++
+        val currentGeneration = generation
+        runner = null
+        fileName = name
+        status = ReplayServiceStatus.LOADING
+
+        when (val resolved = ReplayPaths.resolve(recordsDirectory.toPath(), name)) {
+            is ReplayPathResult.Failure -> return failImmediately(
+                Messages.replayPathRejected(resolved.reason),
+                ConsoleMessages.replayPathReason(resolved.reason),
+                name,
+            )
+
+            is ReplayPathResult.Success -> {
+                val size = try {
+                    Files.size(resolved.path)
+                } catch (e: Exception) {
+                    return failImmediately(
+                        Messages.replayReadFailed(),
+                        ConsoleMessages.replayReadReason(),
+                        name,
+                    )
+                }
+
+                val maxBytes = Math.multiplyExact(config.replayMaxFileSizeMib.toLong(), MIB_BYTES)
+                if (size > maxBytes) {
+                    return failImmediately(
+                        Messages.replayFileTooLarge(config.replayMaxFileSizeMib),
+                        ConsoleMessages.replayFileTooLarge(name, config.replayMaxFileSizeMib),
+                        name,
+                    )
+                }
+
+                try {
+                    loadTask = scheduler.runAsync(Runnable {
+                        val outcome = readTimeline(resolved.path.toFile())
+                        try {
+                            completionTask = scheduler.runOnMain(Runnable {
+                                applyLoad(outcome, config, name, currentGeneration)
+                            })
+                        } catch (e: Exception) {
+                            if (currentGeneration == generation) {
+                                status = ReplayServiceStatus.FAILED
+                                logger.warning(ConsoleMessages.replayFailed(e.message ?: ConsoleMessages.replayReadReason()))
+                            }
+                        }
+                    })
+                } catch (e: Exception) {
+                    return failImmediately(
+                        Messages.replayReadFailed(),
+                        ConsoleMessages.replayReadReason(),
+                        name,
+                    )
+                }
+            }
+        }
+
+        return ReplayActionResult.Success(Messages.replayLoading(name))
+    }
+
+    private fun readTimeline(file: File): ReplayLoadOutcome = try {
+        file.inputStream().use { input -> ReplayLoadOutcome.Success(ReplayFileLoader.load(input)) }
+    } catch (e: RecordingFormatException) {
+        ReplayLoadOutcome.Failure(Messages.replayCorruptFile(), ConsoleMessages.replayCorruptReason())
+    } catch (e: Exception) {
+        ReplayLoadOutcome.Failure(Messages.replayReadFailed(), ConsoleMessages.replayReadReason())
+    }
+
+    private fun applyLoad(outcome: ReplayLoadOutcome, config: ServerReplayConfig, name: String, loadGeneration: Int) {
+        completionTask = null
+        if (loadGeneration != generation) return
+
+        when (outcome) {
+            is ReplayLoadOutcome.Failure -> {
+                status = ReplayServiceStatus.FAILED
+                fileName = null
+                logger.warning(ConsoleMessages.replayLoadFailed(name, outcome.consoleReason))
+            }
+
+            is ReplayLoadOutcome.Success -> {
+                val newRunner = ReplayRunner(ReplaySession(outcome.timeline), clock, sink)
+                runner = newRunner
+                fileName = name
+                try {
+                    newRunner.start()
+                } catch (e: IllegalStateException) {
+                    status = ReplayServiceStatus.FAILED
+                    logger.warning(ConsoleMessages.replayFailed(e.message ?: ConsoleMessages.replayReadReason()))
+                    return
+                }
+                status = ReplayServiceStatus.PLAYING
+                scheduleTick(newRunner, config)
+                logger.info(ConsoleMessages.replayLoaded(name, outcome.timeline.eventCount))
+                logger.info(ConsoleMessages.replayStarted(name, config.replayTickIntervalTicks))
+            }
+        }
+    }
+
+    private fun resume(config: ServerReplayConfig): ReplayActionResult {
+        val active = runner ?: return ReplayActionResult.Failure(Messages.replayNotLoaded())
+        if (status != ReplayServiceStatus.PAUSED || active.state != ReplayState.PAUSED) {
+            return ReplayActionResult.Failure(Messages.replayNotPlaying())
+        }
+
+        try {
+            active.start()
+        } catch (e: IllegalStateException) {
+            return ReplayActionResult.Failure(Messages.replayResumeFailed())
+        }
+        status = ReplayServiceStatus.PLAYING
+        scheduleTick(active, config)
+        logger.info(ConsoleMessages.replayResumed())
+        return ReplayActionResult.Success(Messages.replayResumed())
+    }
+
+    private fun scheduleTick(active: ReplayRunner, config: ServerReplayConfig) {
+        val currentGeneration = generation
+        try {
+            tickTask = scheduler.runRepeatingOnMain(Runnable {
+                if (currentGeneration != generation) return@Runnable
+                try {
+                    active.tick()
+                    if (active.state == ReplayState.ENDED) {
+                        cancelTickTask()
+                        status = ReplayServiceStatus.ENDED
+                        logger.info(ConsoleMessages.replayTaskStopped())
+                    }
+                } catch (e: Exception) {
+                    cancelTickTask()
+                    status = ReplayServiceStatus.FAILED
+                    logger.warning(ConsoleMessages.replayFailed(e.message ?: ConsoleMessages.replayReadReason()))
+                }
+            }, config.replayTickIntervalTicks.toLong())
+            logger.info(ConsoleMessages.replayTaskStarted(config.replayTickIntervalTicks))
+        } catch (e: Exception) {
+            status = ReplayServiceStatus.FAILED
+            logger.warning(ConsoleMessages.replayFailed(e.message ?: ConsoleMessages.replayReadReason()))
+        }
+    }
+
+    private fun failImmediately(playerMessage: String, consoleReason: String, name: String): ReplayActionResult {
+        status = ReplayServiceStatus.FAILED
+        fileName = null
+        logger.warning(ConsoleMessages.replayLoadFailed(name, consoleReason))
+        return ReplayActionResult.Failure(playerMessage)
+    }
+
+    private fun cancelTickTask() {
+        tickTask?.cancel()
+        tickTask = null
+    }
+
+    private fun cancelTasks() {
+        loadTask?.cancel()
+        completionTask?.cancel()
+        cancelTickTask()
+        loadTask = null
+        completionTask = null
+    }
+
+    private fun stopInternal() {
+        cancelTasks()
+        generation++
+        runner = null
+        fileName = null
+        status = if (enabled()) ReplayServiceStatus.IDLE else ReplayServiceStatus.DISABLED
+    }
+
+    private fun elapsedMillis(): Long =
+        TimeUnit.NANOSECONDS.toMillis(runner?.elapsedNanos() ?: 0L)
+
+    private companion object {
+        const val MIB_BYTES = 1024L * 1024L
+        const val MILLIS_TO_NANOS = 1_000_000L
+    }
+}
