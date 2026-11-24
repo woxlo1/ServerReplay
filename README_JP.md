@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショットが実装されています。
+Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き基盤が実装されています。
 
 ### 実装済み
 
@@ -36,12 +36,14 @@ Phase 1 で実装済みのもの:
 - `RecordingSnapshot` / `PlayerSnapshot`：ワールド時刻・天候・プレイヤー姿勢の不変データ
 - `SnapshotRecorder` / `SnapshotTask`：`SNAPSHOT` イベントとして平坦化して記録
 - `BukkitSnapshotSource`：main スレッドでサーバー状態を読み取り不変データへ変換
+- `RecordingFormat` / `FormatCodec` / `RecordingFileWriter` / `RecordingFileReader`：拡張子 `.srr` の独自バイナリ形式 v1 を読み書きし、CRC32 で破損を検出
 
-記録はメモリ上のバッファに留まり、ディスクへは保存されません。実サーバー上での動作は未検証です。
+記録はメモリ上のバッファに留まり、プラグインからディスクへ自動保存されることはありません。
+ライター／リーダーはサーバーなしの単体テストで検証済みです。実サーバー上での動作は未検証です。
 
 ### 未実装
 
-ストレージエンジン、独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
+ストレージエンジン（バッファからファイルへの自動書き出し）、Zstandard 圧縮、SQLite インデックス、永続化、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 
@@ -62,7 +64,8 @@ ServerReplay/
 ```
 
 Phase 0 では、空のパッケージや意味のないプレースホルダークラスは作成していません。
-`recording/`、`replay/`、`storage/` などは、対応する実装を追加する時点で作成します。
+`recording/` と `recording/format/` は実装を追加した時点で作成しました。
+`replay/`、`storage/` などは、対応する実装を追加する時点で作成します。
 
 ## 開発ルール
 

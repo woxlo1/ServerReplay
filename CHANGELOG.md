@@ -25,8 +25,9 @@
 - 設定で記録を開始・停止する `RecordingModule` と日本語のコンソールログ。
 - 不変な `RecordingSnapshot` / `PlayerSnapshot` と `SnapshotRecorder`（`SNAPSHOT` イベントとして記録）。
 - `BukkitSnapshotSource` と `SnapshotTask` による定期取得（`recording.snapshot-interval-ticks`、既定 100 tick）。
+- 独自バイナリ形式 v1（`.srr`）のライター／リーダー、CRC32 による破損検出、読み込み時の形式検証。
 
 ### Not implemented
 
-- 独自バイナリ形式、Zstandard 圧縮、SQLite インデックス、永続化。
+- Zstandard 圧縮、SQLite インデックス、バッファからファイルへの自動書き出しと永続化。
 - 再生エンジン、デバッガー、解析、Developer API、マルチサーバー対応。
