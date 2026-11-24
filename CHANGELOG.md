@@ -26,8 +26,11 @@
 - 不変な `RecordingSnapshot` / `PlayerSnapshot` と `SnapshotRecorder`（`SNAPSHOT` イベントとして記録）。
 - `BukkitSnapshotSource` と `SnapshotTask` による定期取得（`recording.snapshot-interval-ticks`、既定 100 tick）。
 - 独自バイナリ形式 v1（`.srr`）のライター／リーダー、CRC32 による破損検出、読み込み時の形式検証。
+- `RecordingStorage` / `RecordingFlusher`。一時ファイルへの書き出しと atomic move による完成ファイル公開。
+- `recording.storage-enabled` 設定（既定 `false`）。有効時は 10 秒ごとの非同期フラッシュと停止時の完成処理。
+- 保存処理の開始・一時フラッシュ・完了・失敗の日本語コンソールログ。
 
 ### Not implemented
 
-- Zstandard 圧縮、SQLite インデックス、バッファからファイルへの自動書き出しと永続化。
+- Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証。
 - 再生エンジン、デバッガー、解析、Developer API、マルチサーバー対応。

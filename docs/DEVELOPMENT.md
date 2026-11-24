@@ -48,7 +48,8 @@ Get-Content plugin.yml
 
 `src/main/resources/config.yml` がデフォルト設定です。初回起動時に `plugins/ServerReplay/config.yml` へ保存されます。
 設定項目は `general.debug` と `recording.enabled` / `recording.buffer-capacity` /
-`recording.snapshot-interval-ticks` です。型が不正な場合はプラグインの初期化を失敗させます。
+`recording.snapshot-interval-ticks` / `recording.storage-enabled` です。
+型が不正な場合はプラグインの初期化を失敗させます。
 
 ## テスト
 
@@ -83,14 +84,17 @@ Get-Content plugin.yml
 
 | コマンド | 結果 |
 |---|---|
-| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、55 件のテストがすべて `PASSED`、警告なし |
+| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、63 件のテストがすべて `PASSED`、警告なし |
 | JAR 内 `plugin.yml` の確認 | `version: 0.1.0-SNAPSHOT`、`main: com.woxloi.serverreplay.ServerReplay`、`api-version: '1.21.8'` を確認 |
 | JAR 内 `config.yml` の確認 | `general.debug: false`、`recording` セクション、日本語コメントを確認 |
-| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 95,368 バイト |
+| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 104,597 バイト |
 
 記録ファイル形式 v1 のライター・リーダーは `com.woxloi.serverreplay.recording.format` にあります。
 読み込みは 64 MiB を上限とし、破損・不正形式・未対応バージョンは日本語の
-`RecordingFormatException` として扱います。ディスクへの自動書き出しは未実装です。
+`RecordingFormatException` として扱います。
+一時ファイルから完成ファイルへの公開とバッファの排水は `com.woxloi.serverreplay.recording.storage` にあります。
+`recording.storage-enabled: true` の場合のみ、10 秒ごとの非同期フラッシュと停止時の完成処理を行います。
+実サーバー上での動作は未検証です。
 
 これはローカル検証です。Paper サーバーへのインストール、実サーバー上でのコマンド実行、
 GitHub Actions の実行はこの時点では未検証です。
