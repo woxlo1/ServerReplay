@@ -53,5 +53,59 @@ data class RecordingSnapshot(
         private const val FIELD_PLAYER_Z = "z"
         private const val FIELD_PLAYER_YAW = "yaw"
         private const val FIELD_PLAYER_PITCH = "pitch"
+
+        /**
+         * [toFields] で平坦化された追加情報からスナップショットを復元する。
+         *
+         * 必須キーが不足している場合はスナップショットではないと判断して null を返す。
+         * 数値・真偽値・プレイヤー情報が不正な場合は日本語の [IllegalArgumentException] を投げる。
+         */
+        fun fromFields(world: String?, fields: Map<String, String>): RecordingSnapshot? {
+            if (world.isNullOrBlank()) return null
+
+            val timestampText = fields[FIELD_TIMESTAMP] ?: return null
+            val timeTicksText = fields[FIELD_TIME_TICKS] ?: return null
+            val rainingText = fields[FIELD_RAINING] ?: return null
+            val thunderingText = fields[FIELD_THUNDERING] ?: return null
+            val playerCountText = fields[FIELD_PLAYER_COUNT] ?: return null
+
+            val timestampNanos = timestampText.toLongOrNull()
+                ?: throw IllegalArgumentException("スナップショットの記録時刻が不正です: $timestampText")
+            val timeTicks = timeTicksText.toLongOrNull()
+                ?: throw IllegalArgumentException("スナップショットのワールド時刻が不正です: $timeTicksText")
+            val raining = rainingText.toBooleanStrictOrNull()
+                ?: throw IllegalArgumentException("スナップショットの降雨状態が不正です: $rainingText")
+            val thundering = thunderingText.toBooleanStrictOrNull()
+                ?: throw IllegalArgumentException("スナップショットの雷雨状態が不正です: $thunderingText")
+            val playerCount = playerCountText.toIntOrNull()
+                ?: throw IllegalArgumentException("スナップショットのプレイヤー数が不正です: $playerCountText")
+            require(playerCount >= 0) { "スナップショットのプレイヤー数が不正です: $playerCount" }
+
+            val players = ArrayList<PlayerSnapshot>(playerCount)
+            repeat(playerCount) { index ->
+                val prefix = "players[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットのプレイヤー情報が不足しています: $prefix$key")
+
+                val uuid = required(FIELD_PLAYER_UUID)
+                val name = required(FIELD_PLAYER_NAME)
+                val x = required(FIELD_PLAYER_X).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの X 座標が不正です: $prefix$FIELD_PLAYER_X")
+                val y = required(FIELD_PLAYER_Y).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの Y 座標が不正です: $prefix$FIELD_PLAYER_Y")
+                val z = required(FIELD_PLAYER_Z).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの Z 座標が不正です: $prefix$FIELD_PLAYER_Z")
+                val yaw = required(FIELD_PLAYER_YAW).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのヨーが不正です: $prefix$FIELD_PLAYER_YAW")
+                val pitch = required(FIELD_PLAYER_PITCH).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのピッチが不正です: $prefix$FIELD_PLAYER_PITCH")
+                players.add(PlayerSnapshot(uuid, name, x, y, z, yaw, pitch))
+            }
+
+            if (fields.containsKey("players[$playerCount].uuid")) {
+                throw IllegalArgumentException("スナップショットのプレイヤー数と実際の内容が一致しません。")
+            }
+            return RecordingSnapshot(timestampNanos, world, timeTicks, raining, thundering, players)
+        }
     }
 }
