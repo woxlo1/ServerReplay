@@ -4,6 +4,7 @@ import com.woxloi.serverreplay.core.ConfigManager
 import com.woxloi.serverreplay.core.Messages
 import com.woxloi.serverreplay.core.ModuleManager
 import com.woxloi.serverreplay.core.PluginLogger
+import com.woxloi.serverreplay.replay.ReplayOperations
 import org.bukkit.command.Command
 import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
@@ -13,18 +14,20 @@ import org.bukkit.command.TabCompleter
 class ServerReplayCommand(
     configManager: ConfigManager,
     moduleManager: ModuleManager,
+    replayService: ReplayOperations?,
     logger: PluginLogger,
     version: String,
 ) : CommandExecutor, TabCompleter {
 
-    private val environment = CommandEnvironment(version, configManager, moduleManager)
+    private val environment = CommandEnvironment(version, configManager, moduleManager, replayService)
     private lateinit var registry: SubcommandRegistry
 
     init {
         val reload = ReloadSubcommand(logger)
         val status = StatusSubcommand()
+        val replay = ReplaySubcommand(replayService)
         // Help は registry の構築結果を参照するため、遅延取得で循環を解消する。
-        registry = SubcommandRegistry(listOf(HelpSubcommand { registry }, reload, status))
+        registry = SubcommandRegistry(listOf(HelpSubcommand { registry }, reload, status, replay))
     }
 
     override fun onCommand(

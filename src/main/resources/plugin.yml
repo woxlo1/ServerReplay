@@ -8,7 +8,7 @@ description: 'Minecraft の記録・再生・デバッグを行うプラグイ�
 commands:
   serverreplay:
     description: 'ServerReplay のコマンド'
-    usage: '/<command> [help|reload|status]'
+    usage: '/<command> [help|reload|status|replay]'
     aliases: [sr]
 permissions:
   serverreplay.admin:
@@ -16,4 +16,7 @@ permissions:
     default: op
   serverreplay.status:
     description: 'ServerReplay の状態確認を許可します。'
+    default: op
+  serverreplay.replay:
+    description: 'ServerReplay のリプレイ再生操作を許可します。'
     default: op

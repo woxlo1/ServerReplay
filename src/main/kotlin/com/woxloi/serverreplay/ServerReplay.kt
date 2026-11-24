@@ -7,14 +7,19 @@ import com.woxloi.serverreplay.core.ConfigurationModule
 import com.woxloi.serverreplay.core.ModuleManager
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.recording.RecordingModule
+import com.woxloi.serverreplay.replay.BukkitReplayScheduler
+import com.woxloi.serverreplay.replay.ReplayModule
+import com.woxloi.serverreplay.replay.ReplayService
 import org.bukkit.plugin.java.JavaPlugin
+import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * ServerReplay のエントリーポイント。
  *
- * ライフサイクル・モジュール・設定・コマンドの土台に加え、
- * 設定で有効な場合は記録セッションとイベントリスナーを開始する。
- * 再生エンジンはまだ実装していない。
+ * ライフサイクル・モジュール・設定・コマンドに加え、設定で有効な場合は
+ * 記録セッションとリプレイ service を接続する。Phase 2 の再生は状態表示に限定し、
+ * ワールドやエンティティを変更しない。
  */
 class ServerReplay : JavaPlugin() {
 
@@ -26,9 +31,32 @@ class ServerReplay : JavaPlugin() {
         val manager = ModuleManager(logger)
         modules = manager
 
+        var lastLoggedNanos = -1L
+        val replayService = ReplayService(
+            scheduler = BukkitReplayScheduler(this),
+            configProvider = { configManager.current() },
+            recordsDirectory = File(dataFolder, RECORD_DIRECTORY),
+            clock = { System.nanoTime() },
+            logger = logger,
+            sink = { frame, state ->
+                // 毎 tick ではなく、1 秒以上進んだときだけデバッグログを出す。
+                if (lastLoggedNanos < 0L || frame.elapsedNanos - lastLoggedNanos >= ONE_SECOND_NANOS) {
+                    lastLoggedNanos = frame.elapsedNanos
+                    logger.debug(
+                        ConsoleMessages.replayFrame(
+                            TimeUnit.NANOSECONDS.toMillis(frame.elapsedNanos),
+                            state?.playerNames?.size ?: 0,
+                            state?.blockChanges?.size ?: 0,
+                        )
+                    )
+                }
+            },
+        )
+
         manager.register(ConfigurationModule(configManager, logger))
-        manager.register(CommandModule(this, configManager, manager, logger))
         manager.register(RecordingModule(this, configManager, logger))
+        manager.register(ReplayModule(replayService, configManager, logger))
+        manager.register(CommandModule(this, configManager, manager, replayService, logger))
 
         logger.info(ConsoleMessages.enabling())
         if (!manager.initializeAll()) {
@@ -42,5 +70,10 @@ class ServerReplay : JavaPlugin() {
     override fun onDisable() {
         modules?.shutdownAll()
         logger.info(ConsoleMessages.disabled())
+    }
+
+    private companion object {
+        const val RECORD_DIRECTORY = "records"
+        const val ONE_SECOND_NANOS = 1_000_000_000L
     }
 }

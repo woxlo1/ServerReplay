@@ -18,6 +18,8 @@ class ReloadSubcommand(private val logger: PluginLogger) : Subcommand {
         when (val result = environment.configManager.reload()) {
             is ConfigLoadResult.Success -> {
                 logger.debugEnabled = result.config.debug
+                // 再生中に設定を入れ替えないため、成功時のみ先に再生を停止する。
+                environment.replayService?.onConfigReloaded()
                 logger.info(ConsoleMessages.configurationLoaded(result.config.debug))
                 sender.sendMessage(Messages.configReloaded())
             }

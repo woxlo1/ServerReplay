@@ -30,7 +30,7 @@ class ServerReplayCommandTest {
 
     private fun newCommand(): ServerReplayCommand {
         val logger = PluginLogger(Logger.getLogger("serverreplay-command-test-${System.nanoTime()}"))
-        return ServerReplayCommand(allocate(ConfigManager::class.java), ModuleManager(logger), logger, "test")
+        return ServerReplayCommand(allocate(ConfigManager::class.java), ModuleManager(logger), null, logger, "test")
     }
 
     @Suppress("UNCHECKED_CAST")

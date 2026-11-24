@@ -80,6 +80,17 @@ object ConsoleMessages {
 
     fun replayFailed(reason: String): String = "リプレイの処理に失敗しました: $reason"
 
+    fun replayFrame(elapsedMillis: Long, players: Int, blocks: Int): String =
+        "リプレイフレーム（経過: ${elapsedMillis}ms / プレイヤー: $players / ブロック変更: $blocks）。"
+
+    fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
+
+    fun replayCorruptReason(): String = "記録形式が不正です。"
+
+    fun replayReadReason(): String = "ファイルを読み込めませんでした。"
+
+    fun replayPathReason(reason: String): String = reason
+
     fun moduleInitialized(name: String): String = "モジュールを初期化しました: $name"
 
     fun moduleShutdown(name: String): String = "モジュールを停止しました: $name"

@@ -59,6 +59,28 @@ object Messages {
 
     fun replayFailed(reason: String): String = withPrefix("リプレイの処理に失敗しました: $reason")
 
+    fun replayAlreadyPlaying(): String = withPrefix("リプレイはすでに再生中です。")
+
+    fun replayLoadingInProgress(): String = withPrefix("リプレイを読み込み中です。")
+
+    fun replayNotPlaying(): String = withPrefix("再生中のリプレイはありません。")
+
+    fun replayNotLoaded(): String = withPrefix("読み込まれたリプレイはありません。")
+
+    fun replayPathRejected(reason: String): String = withPrefix("リプレイファイルを指定できません: $reason")
+
+    fun replayCorruptFile(): String = withPrefix("リプレイファイルが破損しているため再生できません。")
+
+    fun replayReadFailed(): String = withPrefix("リプレイファイルを読み込めませんでした。")
+
+    fun replaySeekArgument(): String = withPrefix("seek には 0 以上のミリ秒を指定してください。")
+
+    fun replaySeekOverflow(): String = withPrefix("指定した時刻が大きすぎます。")
+
+    fun replayResumeFailed(): String = withPrefix("再生を再開できませんでした。")
+
+    fun replaySeekFailed(): String = withPrefix("再生時刻を変更できませんでした。")
+
     private fun replayStateLabel(state: ReplayState): String = when (state) {
         ReplayState.IDLE -> "未再生"
         ReplayState.PLAYING -> "再生中"
