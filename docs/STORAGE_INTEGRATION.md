@@ -53,9 +53,11 @@
 Paper 1.21.8 build 60 のスモークで、`RecordingModule` の初期化・停止、スケジューラ、
 `plugins/ServerReplay/records/server.srr` への保存を確認しました。
 約 39 秒間のスモークでは 18 件の `SNAPSHOT` イベントを保存し、停止時に正しく完成しました。
+一時ボットによるスモークでは 44 件のイベント（`PLAYER_JOIN` 1 件、`BLOCK_BREAK` 1 件、
+`PLAYER_QUIT` 1 件を含む）を保存し、`RecordingFileReader` で読み戻しました。
 詳細は [Paper スモーク検証](PAPER_SMOKE.md) を参照してください。
 
-未検証: 実プレイヤーによる参加・ブロック操作イベント、権限拒否の経路、他のサーバーバージョン・実装。
+未検証: プレイヤー権限による拒否経路、他のサーバーバージョン・実装。
 
 ## この段階で実装しないもの
 

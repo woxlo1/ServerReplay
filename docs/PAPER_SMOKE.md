@@ -61,8 +61,32 @@ at org.bukkit.plugin.java.PluginClassLoader.loadClass0(PluginClassLoader.java:20
 
 `server.srr` のイベント数は 3 回目のスモーク（10 件）より増えており、
 約 39 秒間の稼働中もスナップショットが蓄積され、停止時に正しく完成しました。
-入力したのはいずれもコンソールからのコマンドです。プレイヤー権限の拒否経路や、
-実プレイヤーによる参加・ブロック操作イベントはまだ検証していません。
+入力したのはいずれもコンソールからのコマンドです。
+
+## 実プレイヤーイベントの検証（2026-11-24）
+
+MCProtocolLib `1.21.7-1` の一時ボットを `online-mode=false` の Paper 1.21.8 build 60 へ接続しました。
+1.21.7 と 1.21.8 はどちらもプロトコル 772 です。ボットの参加を確認した後、
+コンソールから `gamemode creative SmokeBot` を送り、スポーン直下に置いた土に対して
+`START_DIGGING` パケットを送信しました。
+
+| 項目 | 結果 |
+|---|---|
+| ボット側接続 | `BOT_LOGIN`、`BOT_DIG_SENT`、`BOT_DISCONNECTED` |
+| サーバー側参加 | `SmokeBot joined the game` |
+| 対象ブロック | `setblock 7 73 2 minecraft:dirt replace` で土を配置 |
+| ブロック破壊 | `execute unless block 7 73 2 minecraft:dirt run say DIG_CHECK=not-dirt` が発動 |
+| サーバー側退出 | `SmokeBot left the game` |
+| サーバー停止 | `SERVER_EXITED code=0` |
+| 保存ファイル | `plugins/ServerReplay/records/server.srr`、10,406 バイト |
+| リーダー検証 | `session=server`、`events=44`、`counts={SNAPSHOT=41, PLAYER_JOIN=1, BLOCK_BREAK=1, PLAYER_QUIT=1}` |
+| 参加イベント | `sequence=19`、`type=PLAYER_JOIN`、`world=smoke`、`fields={player=SmokeBot}` |
+| 破壊イベント | `sequence=31`、`type=BLOCK_BREAK`、`world=smoke`、`fields={player=SmokeBot, block_type=DIRT, x=7, y=73, z=2}` |
+| 退出イベント | `sequence=37`、`type=PLAYER_QUIT`、`world=smoke`、`fields={player=SmokeBot}` |
+
+これにより、実サーバー上でプレイヤー参加、ブロック破壊、プレイヤー退出が
+`.srr` へ記録され、`RecordingFileReader` で読み戻せることを確認しました。
+プレイヤー権限による拒否経路は、コンソールが全権限を持つため依然として未検証です。
 
 ## 実行環境
 
@@ -71,6 +95,7 @@ at org.bukkit.plugin.java.PluginClassLoader.loadClass0(PluginClassLoader.java:20
 - Windows 11
 - サーバー設定: `online-mode=false`、`recording.enabled=true`、`recording.storage-enabled=true`、`snapshot-interval-ticks=20`
 - サーバーデータは `C:\Users\satos\AppData\Local\Temp\opencode\sr-paper-smoke` に置き、リポジトリへはコミットしていない。
+- 一時ボットは `C:\Users\satos\AppData\Local\Temp\opencode\sr-bot` に置き、MCProtocolLib `1.21.7-1` を使用した。
 
 ## 実行したコマンド（抜粋）
 
@@ -89,12 +114,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File run-smoke.ps1
 # コマンド入力と長時間稼働（一時スクリプト）
 powershell -NoProfile -ExecutionPolicy Bypass -File run-commands-smoke.ps1
 
+# 実プレイヤー参加・ブロック破壊（一時スクリプトと一時ボット）
+powershell -NoProfile -ExecutionPolicy Bypass -File run-player-smoke.ps1
+
 # 保存ファイルの読み戻し
 javac -cp ServerReplay-0.1.0-SNAPSHOT.jar -d . VerifySrr.java
 java -cp 'ServerReplay-0.1.0-SNAPSHOT.jar;.' VerifySrr plugins\ServerReplay\records\server.srr
+javac -cp ServerReplay-0.1.0-SNAPSHOT.jar -d . VerifyEvents.java
+java -cp 'ServerReplay-0.1.0-SNAPSHOT.jar;.' VerifyEvents plugins\ServerReplay\records\server.srr
 ```
 
 `run-smoke.ps1` は.NET の `ProcessStartInfo` で Java 21 を起動し、`Done` を待ってから
 8 秒待機し、`stop` を標準入力へ送る一時スクリプトです。
 `run-commands-smoke.ps1` は同じ起動処理の後、4 つのコマンドを順に送り、
-30 秒待機してから `stop` を送ります。どちらもリポジトリには含めません。
+30 秒待機してから `stop` を送ります。
+`run-player-smoke.ps1` は、土ブロックを配置してから一時ボットを起動し、
+ボットのログインを検出するとコンソールでクリエイティブへ切り替え、
+掘削後にブロック状態と記録ファイルを確認して `stop` を送ります。
+いずれもリポジトリには含めません。
