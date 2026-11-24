@@ -49,11 +49,13 @@
 - `ReplayStateProjector`：スナップショットへ参加・退出・ブロック配置／破壊イベントを適用するサーバー不要の変換処理。
 - `ReplaySession.stateAt(elapsedNanos)`：最新スナップショット以降のイベントを適用した状態を返す。
 - 状態投影の単体テスト 8 件（合計 109 件）。
+- `/serverreplay` 引数なし実行の回帰テスト 1 件（合計 110 件）。
 
 ### Fixed
 
 - 成果物に Kotlin runtime が同梱されておらず、実サーバーで `NoClassDefFoundError` が発生していた問題。
 - `ConfigManager` が `recording.storage-enabled` をパーサーへ渡しておらず、保存が常に無効になっていた問題。
+- 引数なしで `/serverreplay` を実行した際に `copyOfRange` の範囲外エラーでクラッシュする問題。
 
 ### Not implemented
 

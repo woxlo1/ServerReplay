@@ -62,7 +62,7 @@ Phase 2 のサーバー不要スライスで実装済みのもの（コマンド
 - `ReplayFrame`：経過時刻、その時刻までに新たに再生すべきイベント、その時点のスナップショットの不変データ
 - `ReplaySession`：タイムライン・カーソル・スナップショット索引を統合し、注入された時刻からフレームを生成
 - `ReplayStateProjector`：スナップショットへ参加・退出・ブロック配置／破壊を適用した状態を導出。`ReplaySession.stateAt()` から取得可能
-- 上記の単体テスト 45 件を追加し、全 109 件が成功（PR #11 / #13 / #15 / #18）
+- 上記の単体テスト 45 件と引数なしコマンドの回帰テスト 1 件を追加し、全 110 件が成功（PR #11 / #13 / #15 / #18 と引数なしコマンド修正）
 
 詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md) を参照してください。
 

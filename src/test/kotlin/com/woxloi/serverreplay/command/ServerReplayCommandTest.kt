@@ -1,0 +1,72 @@
+package com.woxloi.serverreplay.command
+
+import com.woxloi.serverreplay.core.ConfigManager
+import com.woxloi.serverreplay.core.Messages
+import com.woxloi.serverreplay.core.ModuleManager
+import com.woxloi.serverreplay.core.PluginLogger
+import org.bukkit.command.Command
+import org.bukkit.command.CommandSender
+import sun.misc.Unsafe
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Proxy
+import java.util.logging.Logger
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** /serverreplay の引数なし実行を確認する。 */
+class ServerReplayCommandTest {
+
+    @Test
+    fun `引数なしでもヘルプを表示しクラッシュしない`() {
+        val messages = mutableListOf<String>()
+        val result = newCommand().onCommand(recordingSender(messages), FakeCommand(), "serverreplay", emptyArray())
+
+        assertTrue(result)
+        assertEquals(Messages.helpHeader(), messages.firstOrNull())
+        assertTrue(messages.any { it.contains("/serverreplay help") })
+        assertEquals(Messages.helpFooter(), messages.lastOrNull())
+    }
+
+    private fun newCommand(): ServerReplayCommand {
+        val logger = PluginLogger(Logger.getLogger("serverreplay-command-test-${System.nanoTime()}"))
+        return ServerReplayCommand(allocate(ConfigManager::class.java), ModuleManager(logger), logger, "test")
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> allocate(type: Class<T>): T {
+        val field = Unsafe::class.java.getDeclaredField("theUnsafe")
+        field.isAccessible = true
+        return (field.get(null) as Unsafe).allocateInstance(type) as T
+    }
+
+    private class FakeCommand : Command("serverreplay") {
+        override fun execute(sender: CommandSender, commandLabel: String, args: Array<out String>): Boolean = true
+    }
+
+    private fun recordingSender(messages: MutableList<String>): CommandSender {
+        val handler = InvocationHandler { _, method, args ->
+            when (method.name) {
+                "sendMessage" -> {
+                    val value = args?.firstOrNull()
+                    if (value is String) {
+                        messages += value
+                    }
+                    if (value is Array<*>) {
+                        messages += value.filterIsInstance<String>()
+                    }
+                    null
+                }
+
+                "hasPermission" -> true
+                "getName" -> "tester"
+                else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
+            }
+        }
+        return Proxy.newProxyInstance(
+            CommandSender::class.java.classLoader,
+            arrayOf(CommandSender::class.java),
+            handler,
+        ) as CommandSender
+    }
+}

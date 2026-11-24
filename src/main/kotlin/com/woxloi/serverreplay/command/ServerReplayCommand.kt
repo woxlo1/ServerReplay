@@ -46,7 +46,9 @@ class ServerReplayCommand(
             return true
         }
 
-        subcommand.execute(sender, label, args.copyOfRange(1, args.size), environment)
+        // Bukkit は /serverreplay 単体では空配列を渡すため、範囲外のコピーを避ける。
+        val subcommandArgs = if (args.isEmpty()) emptyArray<String>() else args.copyOfRange(1, args.size)
+        subcommand.execute(sender, label, subcommandArgs, environment)
         return true
     }
 
