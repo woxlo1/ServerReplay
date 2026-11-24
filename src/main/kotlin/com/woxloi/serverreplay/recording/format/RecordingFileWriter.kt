@@ -49,6 +49,12 @@ class RecordingFileWriter(
         recordCount++
     }
 
+    /** 現在までに書き出した内容をストリームへフラッシュする。 */
+    fun flush() {
+        check(!closed) { "記録ファイルは既に閉じられています。" }
+        data.flush()
+    }
+
     /** フッターを書き出してストリームを閉じる。二重呼び出しは無視する。 */
     override fun close() {
         if (closed) return
