@@ -132,10 +132,12 @@ PlayerSnapshot
 `.\gradlew.bat clean build --console=plain --no-daemon` が成功し、全 64 件のテストが `PASSED` です。
 成果物は `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar`（1,845,904 バイト、Kotlin runtime 同梱）です。
 
-Paper 1.21.8 build 60 でのスモークを実行し、プラグインの有効化、10 件の `SNAPSHOT` イベント、
-`server.srr` への保存、`RecordingFileReader` による読み戻し、正常停止を確認しました。
+Paper 1.21.8 build 60 でのスモークを実行し、プラグインの有効化、`server.srr` への保存、
+`RecordingFileReader` による読み戻し、正常停止を確認しました。
+別のスモークではコンソールコマンド（`help` / `status` / `reload` / 不正サブコマンド）と、
+約 39 秒間の稼働中に蓄積した 18 件の `SNAPSHOT` イベントも確認しました。
 詳細は [Paper スモーク検証](PAPER_SMOKE.md) を参照してください。
 
-未検証: 実サーバー上のプレイヤー参加・ブロック操作イベント、ゲーム内コマンド、長時間稼働、
+未検証: 実プレイヤーによる参加・ブロック操作イベント、権限拒否の経路、
 他のサーバーバージョン・実装。server-free テストではフェイクの取得元と一時ディレクトリを使用しています。
 未実装: 圧縮、SQLite インデックス、チャンク分割、改ざん検証、再生、解析。
