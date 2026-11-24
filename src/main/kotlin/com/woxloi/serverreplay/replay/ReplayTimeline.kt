@@ -9,11 +9,20 @@ import com.woxloi.serverreplay.recording.format.RecordingFile
  * イベント列は不変データとして保持し、時刻と連番の整合性を生成時に検証する。
  * バッファ破棄による連番の欠損は許可するが、順序の逆転は拒否する。
  */
-data class ReplayTimeline(
-    val sessionId: String,
-    val createdAtNanos: Long,
-    val events: List<RecordingEvent>,
+class ReplayTimeline(
+    sessionId: String,
+    createdAtNanos: Long,
+    events: List<RecordingEvent>,
 ) {
+    /** セッション ID。 */
+    val sessionId: String = sessionId
+
+    /** ファイル作成時刻（ナノ秒）。 */
+    val createdAtNanos: Long = createdAtNanos
+
+    /** イベント列。外部から渡されたリストはコピーして保持する。 */
+    val events: List<RecordingEvent> = events.toList()
+
     /** 先頭イベントの時刻。イベントが空の場合はファイル作成時刻。 */
     val startNanos: Long
 
