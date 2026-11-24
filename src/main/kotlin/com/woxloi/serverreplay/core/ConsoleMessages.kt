@@ -31,6 +31,19 @@ object ConsoleMessages {
 
     fun snapshotCaptureStopped(): String = "スナップショットの取得を停止しました。"
 
+    fun recordingStorageStarted(path: String): String =
+        "記録ファイルへの保存を開始しました: $path"
+
+    fun recordingStorageDisabled(): String = "記録ファイルへの保存は無効です。"
+
+    fun recordingStorageFlushed(path: String, events: Int): String =
+        "記録を一時ファイルへフラッシュしました（イベント数: $events）: $path"
+
+    fun recordingStorageSaved(path: String, events: Long): String =
+        "記録を保存しました（イベント数: $events）: $path"
+
+    fun recordingStorageFailed(reason: String): String = "記録の保存に失敗しました: $reason"
+
     fun moduleInitialized(name: String): String = "モジュールを初期化しました: $name"
 
     fun moduleShutdown(name: String): String = "モジュールを停止しました: $name"

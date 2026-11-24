@@ -5,15 +5,18 @@ import com.woxloi.serverreplay.core.ConsoleMessages
 import com.woxloi.serverreplay.core.ModuleInitializationException
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.core.ServerReplayModule
+import com.woxloi.serverreplay.recording.storage.RecordingFlusher
+import com.woxloi.serverreplay.recording.storage.RecordingStorage
 import org.bukkit.event.HandlerList
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.scheduler.BukkitTask
+import java.io.File
 
 /**
- * 設定に応じて記録セッションとイベントリスナーを開始・停止するモジュール。
+ * 設定に応じて記録セッション、イベントリスナー、ファイル保存を開始・停止するモジュール。
  *
  * `recording.enabled` が false の場合は何も登録しない。
- * 記録データはメモリ上のバッファに留まり、ディスクには保存しない。
+ * `recording.storage-enabled` が true の場合のみ、バッファを非同期でディスクへ書き出す。
  */
 class RecordingModule(
     private val plugin: JavaPlugin,
@@ -26,6 +29,11 @@ class RecordingModule(
     private var manager: RecordingManager? = null
     private var listener: RecordingListener? = null
     private var task: BukkitTask? = null
+    private var storage: RecordingStorage? = null
+    private var flusher: RecordingFlusher? = null
+    private var storageTask: BukkitTask? = null
+    private var savedEvents = 0L
+    private val storageLock = Any()
 
     override fun initialize() {
         val config = configManager.current()
@@ -56,6 +64,12 @@ class RecordingModule(
         task = taskHandle
         logger.info(ConsoleMessages.recordingStarted(config.recordingBufferCapacity))
         logger.info(ConsoleMessages.snapshotCaptureStarted(config.snapshotIntervalTicks))
+
+        if (config.storageEnabled) {
+            startStorage(session)
+        } else {
+            logger.info(ConsoleMessages.recordingStorageDisabled())
+        }
     }
 
     override fun shutdown() {
@@ -63,15 +77,65 @@ class RecordingModule(
 
         task?.cancel()
         listener?.let { HandlerList.unregisterAll(it) }
+        storageTask?.cancel()
+        flushStorage(close = true)
         activeManager.ids().forEach { id -> activeManager.stop(id) }
+
         task = null
         listener = null
         manager = null
+        storage = null
+        flusher = null
+        storageTask = null
         logger.info(ConsoleMessages.snapshotCaptureStopped())
         logger.info(ConsoleMessages.recordingStopped())
     }
 
+    private fun startStorage(session: RecordingSession) {
+        val directory = File(plugin.dataFolder, RECORD_DIRECTORY)
+        val newStorage = RecordingStorage(directory, SESSION_ID)
+        newStorage.start(System.nanoTime())
+        storage = newStorage
+        flusher = RecordingFlusher(session.buffer(), newStorage)
+        savedEvents = 0L
+
+        storageTask = plugin.server.scheduler.runTaskTimerAsynchronously(
+            plugin,
+            Runnable { flushStorage(close = false) },
+            STORAGE_FLUSH_INTERVAL_TICKS,
+            STORAGE_FLUSH_INTERVAL_TICKS,
+        )
+        logger.info(ConsoleMessages.recordingStorageStarted(newStorage.completedFile().toString()))
+    }
+
+    /** バッファを排水し、停止時にはファイルを完成させる。ログは日本語で出す。 */
+    private fun flushStorage(close: Boolean) {
+        val activeFlusher = flusher ?: return
+        val activeStorage = storage ?: return
+
+        synchronized(storageLock) {
+            try {
+                val written = activeFlusher.flush()
+                savedEvents += written
+                if (written > 0 && !close) {
+                    logger.debug(ConsoleMessages.recordingStorageFlushed(activeStorage.completedFile().toString(), written))
+                }
+                if (close) {
+                    activeStorage.close()
+                    logger.info(ConsoleMessages.recordingStorageSaved(activeStorage.completedFile().toString(), savedEvents))
+                }
+            } catch (e: Exception) {
+                val reason = e.message ?: e::class.java.simpleName
+                logger.warning(ConsoleMessages.recordingStorageFailed(reason))
+            }
+        }
+    }
+
     private companion object {
         const val SESSION_ID = "server"
+        const val RECORD_DIRECTORY = "records"
+
+        /** 10 秒ごとにバッファをフラッシュする。 */
+        const val STORAGE_FLUSH_INTERVAL_TICKS = 200L
     }
 }

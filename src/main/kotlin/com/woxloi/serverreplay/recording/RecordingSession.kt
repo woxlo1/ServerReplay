@@ -52,6 +52,9 @@ class RecordingSession(
         state = RecordingState.STOPPED
     }
 
+    /** 保存処理へ渡すためのバッファ参照。Bukkit API を含まない不変データのみを扱う。 */
+    fun buffer(): RecordingBuffer = buffer
+
     fun drain(max: Int): List<RecordingEvent> = buffer.drain(max)
 
     fun bufferedCount(): Int = buffer.size()
