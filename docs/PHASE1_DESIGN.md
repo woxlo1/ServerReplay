@@ -129,10 +129,13 @@ PlayerSnapshot
 `SNAPSHOT` イベントとして記録します。ファイル保存を有効にすると、それらを
 `plugins/ServerReplay/records/server.srr` へ書き出します。
 
-`.\gradlew.bat clean build --console=plain --no-daemon` が成功し、全 63 件のテストが `PASSED` です。
-成果物は `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar`（104,597 バイト）です。
+`.\gradlew.bat clean build --console=plain --no-daemon` が成功し、全 64 件のテストが `PASSED` です。
+成果物は `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar`（1,845,904 バイト、Kotlin runtime 同梱）です。
 
-未検証: Paper サーバーへのインストール、実サーバー上のイベント発生、`BukkitSnapshotSource` の実動作、
-スケジューラの実行、`RecordingModule` による実際のディスク書き出し。
-server-free テストではフェイクの取得元と一時ディレクトリを使用しています。
+Paper 1.21.8 build 60 でのスモークを実行し、プラグインの有効化、10 件の `SNAPSHOT` イベント、
+`server.srr` への保存、`RecordingFileReader` による読み戻し、正常停止を確認しました。
+詳細は [Paper スモーク検証](PAPER_SMOKE.md) を参照してください。
+
+未検証: 実サーバー上のプレイヤー参加・ブロック操作イベント、ゲーム内コマンド、長時間稼働、
+他のサーバーバージョン・実装。server-free テストではフェイクの取得元と一時ディレクトリを使用しています。
 未実装: 圧縮、SQLite インデックス、チャンク分割、改ざん検証、再生、解析。
