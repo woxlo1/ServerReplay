@@ -37,6 +37,21 @@ class ReplaySession(val timeline: ReplayTimeline) {
     /** 指定時刻以前で最新のスナップショットを返す。 */
     fun snapshotAt(elapsedNanos: Long): RecordingSnapshot? = snapshotIndex.snapshotAt(elapsedNanos)
 
+    /**
+     * 指定時刻時点の投影状態を返す。対象スナップショットがなければ null。
+     *
+     * カーソル状態は変更しない。
+     */
+    fun stateAt(elapsedNanos: Long): ReplayProjectedState? {
+        require(elapsedNanos >= 0) { "再生時刻は 0 以上でなければなりません。" }
+        val snapshot = snapshotIndex.snapshotAt(elapsedNanos) ?: return null
+        val events = timeline.events.filter { event ->
+            event.timestampNanos >= snapshot.timestampNanos &&
+                timeline.relativeNanos(event) <= elapsedNanos
+        }
+        return ReplayStateProjector.project(snapshot, events)
+    }
+
     /** 再生を開始する。終了済みの場合は明示的なリセットまたはシークを要求する。 */
     fun start() {
         cursor.play()
