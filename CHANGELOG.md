@@ -31,6 +31,11 @@
 - 保存処理の開始・一時フラッシュ・完了・失敗の日本語コンソールログ。
 - `verifyJarContents`。Kotlin runtime が成果物へ同梱されていることを検証する。
 - Paper 1.21.8 でのスモーク検証記録（有効化・保存・コマンド・約 39 秒間の稼働・参加／ブロック破壊／退出・権限拒否）。
+- Phase 2 の初期設計ドキュメント（対象範囲、データ契約、検証方針、対象外）。
+- `RecordingSnapshot.fromFields`：`toFields()` で平坦化したフィールドから不変スナップショットを復元。
+- `ReplayFileLoader` / `ReplayTimeline`：`.srr` から開始時刻・終了時刻・期間を導出するサーバー不要の読み込み経路。
+- `ReplayState` / `ReplayCursor`：注入された経過時刻だけに依存する再生位置と状態遷移。
+- Phase 2 初期スライスの単体テスト 22 件（合計 86 件）。
 
 ### Fixed
 
@@ -40,4 +45,4 @@
 ### Not implemented
 
 - Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証。
-- 再生エンジン、デバッガー、解析、Developer API、マルチサーバー対応。
+- サーバー上での再生セッション、再生コマンド、ワールド再構築、デバッガー、解析、Developer API、マルチサーバー対応。

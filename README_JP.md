@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）と、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存が実装されています。
+Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア初期スライス（タイムラインと再生カーソル）が実装されています。
 
 ### 実装済み
 
@@ -52,9 +52,19 @@ Paper サーバー上ではコンソールからの `help` / `status` / `reload`
 非 op プレイヤーでは `help` が表示され、`status` と `reload` が
 `このコマンドを実行する権限がありません。` で拒否されることも確認しました。
 
+Phase 2 の初期スライスで実装済みのもの（サーバー不要、コマンド / UI 未対応）:
+
+- `RecordingSnapshot.fromFields`：`toFields()` で平坦化したフィールドから不変スナップショットを復元
+- `ReplayFileLoader`：保存済み `.srr` をサーバーなしで読み込み、タイムラインへ変換
+- `ReplayTimeline`：先頭・末尾イベントから開始時刻、終了時刻、期間を導出。イベント列を defensive copy で保持
+- `ReplayState` / `ReplayCursor`：注入された経過時刻だけに依存する再生位置と状態遷移
+- 上記の単体テスト 22 件を追加し、全 86 件が成功（PR #11、マージコミット `82dfba2`）
+
+詳細は [基本再生設計](docs/PHASE2_DESIGN.md) を参照してください。
+
 ### 未実装
 
-Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、再生システム、タイムライン、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。
+Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、サーバー上での再生セッション、再生コマンド、プレイヤー / エンティティ / ブロックの実再生、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアのみ実装済みで、プレイヤー向け機能ではありません。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 
@@ -75,8 +85,8 @@ ServerReplay/
 ```
 
 Phase 0 では、空のパッケージや意味のないプレースホルダークラスは作成していません。
-`recording/`、`recording/format/`、`recording/storage/` は実装を追加した時点で作成しました。
-`replay/` などは、対応する実装を追加する時点で作成します。
+`recording/`、`recording/format/`、`recording/storage/` は Phase 1 で、`replay/` は Phase 2 の初期スライスで、それぞれ実装を追加した時点で作成しました。
+`debugger/`、`world/`、`analytics/` などは、対応する実装を追加する時点で作成します。
 
 ## 開発ルール
 
