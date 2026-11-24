@@ -65,3 +65,4 @@ PR の必須チェックは `build` が 43 秒、`test` が 51 秒で pass し�
 この検証はサーバーなしのデータ処理に限定されます。Paper サーバー、Bukkit モック、ブラウザ、E2E、full integration suite、`/replay` コマンドは未実行です。
 
 時刻指定のスナップショット検索は [スナップショット索引設計](PHASE2_SNAPSHOT_INDEX.md) の追加スライスとして実装・検証済みです。
+カーソルと索引を統合したサーバー不要の再生セッションは [再生セッション設計](PHASE2_SESSION_DESIGN.md) に記録しています。
