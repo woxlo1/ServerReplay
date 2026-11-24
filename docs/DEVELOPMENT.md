@@ -96,10 +96,10 @@ Get-Content plugin.yml
 一時ファイルから完成ファイルへの公開とバッファの排水は `com.woxloi.serverreplay.recording.storage` にあります。
 `recording.storage-enabled: true` の場合のみ、10 秒ごとの非同期フラッシュと停止時の完成処理を行います。
 
-GitHub Actions の `build` / `test` は PR #1〜#8 で green を確認しました。
+GitHub Actions の `build` / `test` は PR #1〜#9 で green を確認しました。
 Paper サーバー上でのプラグイン有効化、ファイル保存、コンソールコマンド、長時間稼働、
-一時ボットによる参加・ブロック破壊・退出の記録はスモーク検証済みです。
-プレイヤー権限による拒否経路は未検証です。
+一時ボットによる参加・ブロック破壊・退出の記録、非 op プレイヤーの権限拒否は
+スモーク検証済みです。
 詳細は [Paper スモーク検証](PAPER_SMOKE.md) を参照してください。
 
 ## 参考

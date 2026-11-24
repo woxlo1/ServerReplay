@@ -86,7 +86,36 @@ MCProtocolLib `1.21.7-1` の一時ボットを `online-mode=false` の Paper 1.2
 
 これにより、実サーバー上でプレイヤー参加、ブロック破壊、プレイヤー退出が
 `.srr` へ記録され、`RecordingFileReader` で読み戻せることを確認しました。
-プレイヤー権限による拒否経路は、コンソールが全権限を持つため依然として未検証です。
+
+## プレイヤー権限の検証（2026-11-24）
+
+非 op の `SmokeBot` に `ServerboundChatCommandPacket` で実際のコマンドを送り、
+権限ゲートを確認しました。`deop SmokeBot` は既に非 op だったため
+`Nothing changed. The player is not an operator` となりました。
+
+| 項目 | 結果 |
+|---|---|
+| ボット側送信 | `serverreplay help` / `serverreplay status` / `serverreplay reload` |
+| サーバー側ログ | `SmokeBot issued server command: /serverreplay help` / `status` / `reload` |
+| `help` | 区切り線と 3 つの使用法を表示（権限なしでも許可） |
+| `status` | `[ServerReplay] このコマンドを実行する権限がありません。` |
+| `reload` | `[ServerReplay] このコマンドを実行する権限がありません。` |
+| 設定再読み込み | 拒否されたため実行されず、サーバーは `SERVER_EXITED code=0` で停止 |
+
+ボットが受信した `ClientboundSystemChatPacket` を Adventure のテキストコンポーネントから
+平文へ変換し、UTF-8 ファイルへ直接書き出して文言を確認しました。
+
+```text
+MESSAGE=================[ServerReplay]================
+MESSAGE=/serverreplay help
+MESSAGE=/serverreplay reload
+MESSAGE=/serverreplay status
+MESSAGE=================[ServerReplay]================
+COMMAND=serverreplay status
+MESSAGE=[ServerReplay] このコマンドを実行する権限がありません。
+COMMAND=serverreplay reload
+MESSAGE=[ServerReplay] このコマンドを実行する権限がありません。
+```
 
 ## 実行環境
 
@@ -96,6 +125,8 @@ MCProtocolLib `1.21.7-1` の一時ボットを `online-mode=false` の Paper 1.2
 - サーバー設定: `online-mode=false`、`recording.enabled=true`、`recording.storage-enabled=true`、`snapshot-interval-ticks=20`
 - サーバーデータは `C:\Users\satos\AppData\Local\Temp\opencode\sr-paper-smoke` に置き、リポジトリへはコミットしていない。
 - 一時ボットは `C:\Users\satos\AppData\Local\Temp\opencode\sr-bot` に置き、MCProtocolLib `1.21.7-1` を使用した。
+- 権限スモークの受信メッセージは `permission-components.log` に UTF-8 で書き出した。Windows コンソールの
+  符号化による文字化けを避けるため、ボット側でコンポーネントを平文へ変換してファイルへ保存した。
 
 ## 実行したコマンド（抜粋）
 
@@ -117,6 +148,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File run-commands-smoke.ps1
 # 実プレイヤー参加・ブロック破壊（一時スクリプトと一時ボット）
 powershell -NoProfile -ExecutionPolicy Bypass -File run-player-smoke.ps1
 
+# 非 op プレイヤーの権限拒否（一時スクリプトと一時ボット）
+powershell -NoProfile -ExecutionPolicy Bypass -File run-permission-smoke.ps1
+
 # 保存ファイルの読み戻し
 javac -cp ServerReplay-0.1.0-SNAPSHOT.jar -d . VerifySrr.java
 java -cp 'ServerReplay-0.1.0-SNAPSHOT.jar;.' VerifySrr plugins\ServerReplay\records\server.srr
@@ -131,4 +165,6 @@ java -cp 'ServerReplay-0.1.0-SNAPSHOT.jar;.' VerifyEvents plugins\ServerReplay\r
 `run-player-smoke.ps1` は、土ブロックを配置してから一時ボットを起動し、
 ボットのログインを検出するとコンソールでクリエイティブへ切り替え、
 掘削後にブロック状態と記録ファイルを確認して `stop` を送ります。
+`run-permission-smoke.ps1` は、非 op のボットに 3 つのコマンドを送り、
+サーバー側の発行ログとボット側の受信メッセージを確認して `stop` を送ります。
 いずれもリポジトリには含めません。
