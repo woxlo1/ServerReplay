@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）が実装されています。
+Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）に加え、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドが実装されています。実 Paper サーバー上での再生は未検証です。
 
 ### 実装済み
 
@@ -19,7 +19,7 @@ Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基�
 - `ModuleManager`、`ServerReplayModule`、`ConfigurationModule`、`CommandModule`、`RecordingModule`
 - `PluginLogger`、`ConsoleMessages`、`ServerReplayPrefix`、`Messages`
 - `ConfigManager`、`ConfigParser`、`ServerReplayConfig`
-- `/serverreplay` / `/sr` と `help` / `reload` / `status` サブコマンド
+- `/serverreplay` / `/sr` と `help` / `reload` / `status` / `replay` サブコマンド
 - `plugin.yml`、`config.yml`、JUnit 5 による単体テスト
 - GitHub Actions（Build / Test）、Issue / PR テンプレート、MIT ライセンス
 
@@ -52,7 +52,7 @@ Paper サーバー上ではコンソールからの `help` / `status` / `reload`
 非 op プレイヤーでは `help` が表示され、`status` と `reload` が
 `このコマンドを実行する権限がありません。` で拒否されることも確認しました。
 
-Phase 2 のサーバー不要スライスで実装済みのもの（コマンド / UI 未対応）:
+Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper 上では再生未検証）:
 
 - `RecordingSnapshot.fromFields`：`toFields()` で平坦化したフィールドから不変スナップショットを復元
 - `ReplayFileLoader`：保存済み `.srr` をサーバーなしで読み込み、タイムラインへ変換
@@ -65,13 +65,16 @@ Phase 2 のサーバー不要スライスで実装済みのもの（コマンド
 - `ReplayPaths`：利用者指定のファイル名を検証し、記録ディレクトリ配下へ解決
 - `ReplayRunner`：注入された単調時計でセッションを進め、一時停止・停止・シークを管理
 - `replay.*` 設定の型付き検証と、リプレイ用の日本語メッセージ
-- 上記の単体テスト 62 件と引数なしコマンドの回帰テスト 1 件を追加し、全 127 件が成功（PR #11 / #13 / #15 / #18 と引数なしコマンド修正）
+- `ReplayService` / `ReplayScheduler`：非同期読み込み、メインスレッドでの完了反映、再生更新タスク、一時停止・再開・停止・シーク
+- `ReplayModule`：設定に応じた初期化と、停止時・再読み込み時のタスク解除
+- `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
+- 全 141 件のテストが成功。実 Paper サーバーでは再生未検証（PR #11 / #13 / #15 / #18 と引数なしコマンド修正を含む）
 
 詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md) を参照してください。
 
 ### 未実装
 
-Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、サーバー上での再生セッション、再生コマンド、プレイヤー / エンティティ / ブロックの実再生、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアのみ実装済みで、プレイヤー向け機能ではありません。
+Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、Paper スモークによる再生検証、プレイヤー / エンティティ / ブロックの実再生、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、`/sr replay` は状態表示と日本語応答に限定されます。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 

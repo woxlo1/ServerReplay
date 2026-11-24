@@ -57,6 +57,11 @@
 - `replay.*` 設定の型付き読み込みと検証、`config.yml` の安全側の既定値。
 - リプレイ再生のプレイヤー向け・コンソール向け日本語メッセージ。
 - 設定とメッセージの単体テスト 6 件（合計 127 件）。
+- `ReplayService`：非同期読み込み、メインスレッド完了、再生更新タスク、一時停止・再開・停止・シーク、設定再読み込み時の停止。
+- `ReplayScheduler` / `BukkitReplayScheduler`：スケジューラの境界と Bukkit 実装。
+- `ReplayModule`：モジュールライフサイクルへの接続。`replay.enabled: false` ではタスクを登録しない。
+- `/sr replay <status|start|pause|stop|seek>`：`serverreplay.status` / `serverreplay.replay` の権限チェック付き。
+- service 8 件とコマンド 6 件のサーバー不要テスト（合計 141 件）。実 Paper サーバーでは未検証。
 
 ### Fixed
 
@@ -67,4 +72,4 @@
 ### Not implemented
 
 - Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証。
-- サーバー上での再生セッション、再生コマンド、ワールド再構築、デバッガー、解析、Developer API、マルチサーバー対応。
+- Paper スモークによる再生コマンドの検証、ワールド再構築、実プレイヤー / エンティティ / ブロックの実再生、デバッガー、解析、Developer API、マルチサーバー対応。
