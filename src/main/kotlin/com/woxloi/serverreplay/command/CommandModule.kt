@@ -6,6 +6,7 @@ import com.woxloi.serverreplay.core.ModuleInitializationException
 import com.woxloi.serverreplay.core.ModuleManager
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.core.ServerReplayModule
+import com.woxloi.serverreplay.replay.ReplayOperations
 import org.bukkit.command.PluginCommand
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -14,6 +15,7 @@ class CommandModule(
     private val plugin: JavaPlugin,
     private val configManager: ConfigManager,
     private val moduleManager: ModuleManager,
+    private val replayService: ReplayOperations?,
     private val logger: PluginLogger,
 ) : ServerReplayModule {
 
@@ -26,7 +28,7 @@ class CommandModule(
             ?: throw ModuleInitializationException("plugin.yml に serverreplay コマンドが定義されていません。")
 
         // getDescription() は非推奨のため、Paper の PluginMeta からバージョンを取得する。
-        val handler = ServerReplayCommand(configManager, moduleManager, logger, plugin.pluginMeta.version)
+        val handler = ServerReplayCommand(configManager, moduleManager, replayService, logger, plugin.pluginMeta.version)
         registered.setExecutor(handler)
         registered.tabCompleter = handler
         command = registered

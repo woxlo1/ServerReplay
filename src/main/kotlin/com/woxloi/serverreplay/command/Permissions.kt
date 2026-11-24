@@ -4,4 +4,5 @@ package com.woxloi.serverreplay.command
 object Permissions {
     const val ADMIN = "serverreplay.admin"
     const val STATUS = "serverreplay.status"
+    const val REPLAY = "serverreplay.replay"
 }
