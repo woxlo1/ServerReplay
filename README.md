@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）** と、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショットです。ファイル形式、圧縮、ストレージ、永続化、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
+実装済みなのは **Phase 0（プロジェクト基盤）** と、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き基盤です。圧縮、ストレージへの自動保存、永続化、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
 
 Phase 0 で利用できるもの:
 
@@ -28,6 +28,7 @@ Phase 1 で追加されたもの:
 - `recording.enabled` / `recording.buffer-capacity` の型付き読み込みと検証
 - 参加・退出・ブロック破壊・ブロック設置の記録（メモリ上のみ、ディスク保存なし）
 - 定期スナップショット（ワールド時刻・天候・プレイヤー姿勢）
+- 独自バイナリ形式 v1（`.srr`）のライター／リーダーと CRC32 検証（まだ自動保存しない）
 
 ## 必要環境
 
@@ -58,7 +59,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 | `recording.buffer-capacity` | `8192` | メモリ上のイベントバッファ容量（1 以上） |
 | `recording.snapshot-interval-ticks` | `100` | スナップショットの取得間隔（tick、1 以上） |
 
-記録は既定で無効です。有効にしてもイベントはメモリ上のバッファに留まり、ディスクへは保存されません。
+記録は既定で無効です。有効にしてもイベントはメモリ上のバッファに留まり、ディスクへは自動保存されません。ファイル形式の読み書きクラスはありますが、プラグインからはまだ呼び出されません。
 再生・解析の設定は、各フェーズで実装と同時に追加します。
 
 ## コマンド
@@ -89,7 +90,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 
 - [アーキテクチャ](docs/ARCHITECTURE.md)
 - [開発環境](docs/DEVELOPMENT.md)
-- [記録形式（計画）](docs/RECORDING_FORMAT.md)
+- [記録形式（v1 実装済み・圧縮などは未実装）](docs/RECORDING_FORMAT.md)
 - [Developer API（計画）](docs/API.md)
 - [ロードマップ](docs/ROADMAP.md)
 - [参考資料](docs/REFERENCES.md)

@@ -76,17 +76,21 @@ Get-Content plugin.yml
 - PR には変更内容、理由、関連 Issue、検証結果、副作用、未実装項目を日本語で記載する。
 - 未実行のテストを「成功」と記載しない。
 
-## 検証結果（2026-11-23）
+## 検証結果（2026-11-24）
 
 この Windows 環境では、日本語を含む絶対パスで Gradle のテスト Worker がテストクラスを読み込めないため、
 `$env:TEMP\opencode\sr-ascii` に ASCII ジャンクションを作成し、そこから Gradle を実行しました。
 
 | コマンド | 結果 |
 |---|---|
-| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、44 件のテストがすべて `PASSED`、警告なし |
+| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、55 件のテストがすべて `PASSED`、警告なし |
 | JAR 内 `plugin.yml` の確認 | `version: 0.1.0-SNAPSHOT`、`main: com.woxloi.serverreplay.ServerReplay`、`api-version: '1.21.8'` を確認 |
 | JAR 内 `config.yml` の確認 | `general.debug: false`、`recording` セクション、日本語コメントを確認 |
-| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 82,841 バイト |
+| 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 95,368 バイト |
+
+記録ファイル形式 v1 のライター・リーダーは `com.woxloi.serverreplay.recording.format` にあります。
+読み込みは 64 MiB を上限とし、破損・不正形式・未対応バージョンは日本語の
+`RecordingFormatException` として扱います。ディスクへの自動書き出しは未実装です。
 
 これはローカル検証です。Paper サーバーへのインストール、実サーバー上でのコマンド実行、
 GitHub Actions の実行はこの時点では未検証です。
