@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア初期スライス（タイムラインと再生カーソル）です。圧縮、SQLite インデックス、サーバー上での再生セッション、ワールド再構築、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
+実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引）です。圧縮、SQLite インデックス、サーバー上での再生セッション、ワールド再構築、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
 
 Phase 0 で利用できるもの:
 
@@ -37,7 +37,8 @@ Phase 2 の初期スライスで追加されたもの（サーバー不要、コ
 - `RecordingSnapshot.fromFields`：`SNAPSHOT` イベントの平坦なフィールドから不変スナップショットを復元
 - `ReplayFileLoader` / `ReplayTimeline`：`.srr` から開始時刻・終了時刻・期間を導出
 - `ReplayState` / `ReplayCursor`：注入された経過時刻だけに依存する再生位置と状態遷移
-- サーバーなしの単体テスト 22 件を追加し、全 86 件が成功
+- スナップショット索引：時刻指定で直前の `SNAPSHOT` を検索（同刻は連番が後のものを採用）
+- サーバーなしの単体テスト 30 件を追加し、全 94 件が成功
 
 ## 必要環境
 
@@ -102,6 +103,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 - [開発環境](docs/DEVELOPMENT.md)
 - [記録形式（v1 実装済み・圧縮などは未実装）](docs/RECORDING_FORMAT.md)
 - [基本再生設計（初期スライス実装済み）](docs/PHASE2_DESIGN.md)
+- [スナップショット索引設計（実装済み）](docs/PHASE2_SNAPSHOT_INDEX.md)
 - [ストレージ統合](docs/STORAGE_INTEGRATION.md)
 - [Paper スモーク検証](docs/PAPER_SMOKE.md)
 - [Developer API（計画）](docs/API.md)
