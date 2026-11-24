@@ -10,10 +10,12 @@ object ConfigParser {
     private const val DEBUG_KEY = "general.debug"
     private const val RECORDING_ENABLED_KEY = "recording.enabled"
     private const val RECORDING_BUFFER_CAPACITY_KEY = "recording.buffer-capacity"
+    private const val SNAPSHOT_INTERVAL_KEY = "recording.snapshot-interval-ticks"
 
     private const val DEFAULT_DEBUG = false
     private const val DEFAULT_RECORDING_ENABLED = false
     private const val DEFAULT_RECORDING_BUFFER_CAPACITY = 8192
+    private const val DEFAULT_SNAPSHOT_INTERVAL_TICKS = 100
 
     fun parse(values: Map<String, Any?>): ConfigLoadResult {
         val debug = booleanValue(values, DEBUG_KEY, DEFAULT_DEBUG)
@@ -25,11 +27,15 @@ object ConfigParser {
         val capacity = intValue(values, RECORDING_BUFFER_CAPACITY_KEY, DEFAULT_RECORDING_BUFFER_CAPACITY)
             ?: return ConfigLoadResult.Failure("$RECORDING_BUFFER_CAPACITY_KEY は 1 以上の整数で指定してください。")
 
+        val snapshotInterval = intValue(values, SNAPSHOT_INTERVAL_KEY, DEFAULT_SNAPSHOT_INTERVAL_TICKS)
+            ?: return ConfigLoadResult.Failure("$SNAPSHOT_INTERVAL_KEY は 1 以上の整数で指定してください。")
+
         return ConfigLoadResult.Success(
             ServerReplayConfig(
                 debug = debug,
                 recordingEnabled = recordingEnabled,
                 recordingBufferCapacity = capacity,
+                snapshotIntervalTicks = snapshotInterval,
             )
         )
     }

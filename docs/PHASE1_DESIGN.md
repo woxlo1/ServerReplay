@@ -74,13 +74,42 @@ Bukkit API の参照は main スレッドで行い、非同期側へは不変デ
 
 チャット本文はプライバシー保護のため、プレイヤー移動は高頻度のため対象外です。
 
+## スナップショットスライス（実装済み）
+
+定期的にワールドの状態とプレイヤーの姿勢を取得し、記録セッションへ渡す。
+Bukkit のライブオブジェクトは取得側で変換し、バッファや将来の保存処理へは渡さない。
+
+```text
+RecordingSnapshot
+  timestampNanos : Long
+  world          : String
+  timeTicks      : Long
+  raining        : Boolean
+  thundering     : Boolean
+  players        : List<PlayerSnapshot>
+
+PlayerSnapshot
+  uuid, name     : String
+  x, y, z        : Double
+  yaw, pitch     : Float
+```
+
+`RecordingEvent` へは `SNAPSHOT` 種別として変換する。プレイヤーごとの値は
+`players[0].uuid` のように平坦化し、件数は `player_count` として保持する。
+これにより既存のバッファと連番をそのまま利用できる。
+
+取得間隔は `recording.snapshot-interval-ticks` で指定し、既定は 100 tick（5 秒）。
+取得自体は main スレッドのスケジューラで行い、非同期側へは不変データだけを渡す。
+
 ## 実装状況
 
-2026-11-23 時点で、上記の 4 コンポーネント、記録設定の型付き読み込み、イベント取得スライスを実装しました。
-デフォルトは記録無効・バッファ容量 8192 です。有効な場合は参加・退出・ブロック破壊・ブロック設置を
-メモリ上のバッファに記録します。
+2026-11-23 時点で、初期スライス、記録設定、イベント取得、スナップショット取得を実装しました。
+デフォルトは記録無効・バッファ容量 8192・スナップショット間隔 100 tick です。
+有効な場合は参加・退出・ブロック操作に加え、5 秒ごとにワールド時刻・天候・プレイヤー姿勢を
+`SNAPSHOT` イベントとしてメモリ上に記録します。
 
-`.\gradlew.bat clean build --console=plain --no-daemon` が成功し、全 39 件のテストが `PASSED` です。
+`.\gradlew.bat clean build --console=plain --no-daemon` が成功し、全 44 件のテストが `PASSED` です。
 
-未検証: Paper サーバーへのインストール、実サーバー上のイベント発生、Bukkit モックを使ったリスナー実行。
+未検証: Paper サーバーへのインストール、実サーバー上のイベント発生、`BukkitSnapshotSource` の実動作、
+スケジューラの実行。server-free テストではフェイクの取得元を使用しています。
 未実装: ファイル形式、圧縮、ストレージ、永続化、再生、解析。記録データはまだディスクへ保存されません。

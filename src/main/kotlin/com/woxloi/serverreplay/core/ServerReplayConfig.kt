@@ -9,6 +9,9 @@ data class ServerReplayConfig(
 
     /** メモリ上に保持するイベント数。1 以上。 */
     val recordingBufferCapacity: Int,
+
+    /** スナップショットの取得間隔（tick）。1 以上。 */
+    val snapshotIntervalTicks: Int,
 )
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */

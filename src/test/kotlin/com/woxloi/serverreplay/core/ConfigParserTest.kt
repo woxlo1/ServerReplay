@@ -68,6 +68,21 @@ class ConfigParserTest {
     }
 
     @Test
+    fun `スナップショット間隔のデフォルトと指定値を扱う`() {
+        val default = ConfigParser.parse(emptyMap())
+        assertTrue(default is ConfigLoadResult.Success)
+        assertEquals(100, default.config.snapshotIntervalTicks)
+
+        val specified = ConfigParser.parse(mapOf("recording.snapshot-interval-ticks" to 40))
+        assertTrue(specified is ConfigLoadResult.Success)
+        assertEquals(40, specified.config.snapshotIntervalTicks)
+
+        val invalid = ConfigParser.parse(mapOf("recording.snapshot-interval-ticks" to 0))
+        assertTrue(invalid is ConfigLoadResult.Failure)
+        assertTrue(invalid.reason.contains("recording.snapshot-interval-ticks"))
+    }
+
+    @Test
     fun `バッファ容量が 1 未満なら拒否する`() {
         listOf(0, -1).forEach { value ->
             val result = ConfigParser.parse(mapOf("recording.buffer-capacity" to value))

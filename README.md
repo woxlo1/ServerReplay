@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）** と、Phase 1（Recording Foundation）の基盤・設定・イベント取得です。ファイル形式、圧縮、ストレージ、永続化、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
+実装済みなのは **Phase 0（プロジェクト基盤）** と、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショットです。ファイル形式、圧縮、ストレージ、永続化、再生エンジン、デバッガー、解析機能はまだ実装されていません。未実装の機能は「利用可能」と記載していません。
 
 Phase 0 で利用できるもの:
 
@@ -27,6 +27,7 @@ Phase 1 で追加されたもの:
 - `RecordingSession` と `RecordingManager`（連番、状態遷移、セッション管理）
 - `recording.enabled` / `recording.buffer-capacity` の型付き読み込みと検証
 - 参加・退出・ブロック破壊・ブロック設置の記録（メモリ上のみ、ディスク保存なし）
+- 定期スナップショット（ワールド時刻・天候・プレイヤー姿勢）
 
 ## 必要環境
 
@@ -55,6 +56,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 | `general.debug` | `false` | デバッグログの有無 |
 | `recording.enabled` | `false` | 記録の有効／無効 |
 | `recording.buffer-capacity` | `8192` | メモリ上のイベントバッファ容量（1 以上） |
+| `recording.snapshot-interval-ticks` | `100` | スナップショットの取得間隔（tick、1 以上） |
 
 記録は既定で無効です。有効にしてもイベントはメモリ上のバッファに留まり、ディスクへは保存されません。
 再生・解析の設定は、各フェーズで実装と同時に追加します。

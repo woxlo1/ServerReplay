@@ -7,6 +7,7 @@ import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.core.ServerReplayModule
 import org.bukkit.event.HandlerList
 import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.scheduler.BukkitTask
 
 /**
  * 設定に応じて記録セッションとイベントリスナーを開始・停止するモジュール。
@@ -24,6 +25,7 @@ class RecordingModule(
 
     private var manager: RecordingManager? = null
     private var listener: RecordingListener? = null
+    private var task: BukkitTask? = null
 
     override fun initialize() {
         val config = configManager.current()
@@ -39,18 +41,33 @@ class RecordingModule(
         val newListener = RecordingListener(EventRecorder(session))
         plugin.server.pluginManager.registerEvents(newListener, plugin)
 
+        val snapshotTask = SnapshotTask(
+            BukkitSnapshotSource(plugin.server),
+            SnapshotRecorder(session),
+        )
+        val taskHandle = snapshotTask.runTaskTimer(
+            plugin,
+            config.snapshotIntervalTicks.toLong(),
+            config.snapshotIntervalTicks.toLong(),
+        )
+
         manager = newManager
         listener = newListener
+        task = taskHandle
         logger.info(ConsoleMessages.recordingStarted(config.recordingBufferCapacity))
+        logger.info(ConsoleMessages.snapshotCaptureStarted(config.snapshotIntervalTicks))
     }
 
     override fun shutdown() {
         val activeManager = manager ?: return
 
+        task?.cancel()
         listener?.let { HandlerList.unregisterAll(it) }
         activeManager.ids().forEach { id -> activeManager.stop(id) }
+        task = null
         listener = null
         manager = null
+        logger.info(ConsoleMessages.snapshotCaptureStopped())
         logger.info(ConsoleMessages.recordingStopped())
     }
 
