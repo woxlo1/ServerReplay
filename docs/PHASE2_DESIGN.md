@@ -63,3 +63,5 @@ PR #11 はマージコミット `82dfba2` で `main` へ統合されました。
 PR の必須チェックは `build` が 43 秒、`test` が 51 秒で pass しました。マージ後の `main` では Build run `45363530325`（1m0s）と Test run `45363530170`（1m21s）が success です。
 
 この検証はサーバーなしのデータ処理に限定されます。Paper サーバー、Bukkit モック、ブラウザ、E2E、full integration suite、`/replay` コマンドは未実行です。
+
+時刻指定のスナップショット検索は [スナップショット索引設計](PHASE2_SNAPSHOT_INDEX.md) の追加スライスとして実装・検証済みです。

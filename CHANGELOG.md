@@ -36,6 +36,10 @@
 - `ReplayFileLoader` / `ReplayTimeline`：`.srr` から開始時刻・終了時刻・期間を導出するサーバー不要の読み込み経路。
 - `ReplayState` / `ReplayCursor`：注入された経過時刻だけに依存する再生位置と状態遷移。
 - Phase 2 初期スライスの単体テスト 22 件（合計 86 件）。
+- Phase 2 スナップショット索引の設計ドキュメント。
+- `ReplaySnapshotEntry`：経過時刻・連番・復元済みスナップショットの不変な組。
+- `ReplaySnapshotIndex`：`SNAPSHOT` イベントから指定時刻以前の最新スナップショットを検索。
+- スナップショット索引の単体テスト 8 件（合計 94 件）。
 
 ### Fixed
 
