@@ -32,7 +32,7 @@ class ReplayCursor(val timeline: ReplayTimeline) {
 
     /** 再生を開始する。終了済みの場合は明示的なリセットまたはシークを要求する。 */
     fun play() {
-        require(currentState != ReplayState.ENDED) {
+        check(currentState != ReplayState.ENDED) {
             "終了した再生は再開できません。最初にシークしてください。"
         }
         currentState = ReplayState.PLAYING
@@ -71,6 +71,10 @@ class ReplayCursor(val timeline: ReplayTimeline) {
     fun advanceTo(elapsedNanos: Long): List<RecordingEvent> {
         require(elapsedNanos >= 0) { "再生時刻は 0 以上でなければなりません。" }
         if (currentState != ReplayState.PLAYING) return emptyList()
+        if (timeline.eventCount == 0) {
+            currentState = ReplayState.ENDED
+            return emptyList()
+        }
 
         val target = indexAt(elapsedNanos)
         if (target <= currentIndex) return emptyList()
