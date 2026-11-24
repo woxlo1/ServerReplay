@@ -44,6 +44,42 @@ object ConsoleMessages {
 
     fun recordingStorageFailed(reason: String): String = "記録の保存に失敗しました: $reason"
 
+    fun replayDisabled(): String = "リプレイ再生は無効です。"
+
+    fun replayConfigured(enabled: Boolean, intervalTicks: Int, maxFileSizeMib: Int): String =
+        "リプレイ設定を読み込みました（有効: ${if (enabled) "有効" else "無効"} / 間隔: $intervalTicks tick / 上限: ${maxFileSizeMib}MiB）。"
+
+    fun replayLoadStarted(fileName: String): String = "リプレイの読み込みを開始しました: $fileName"
+
+    fun replayLoaded(fileName: String, events: Int): String =
+        "リプレイを読み込みました（イベント数: $events）: $fileName"
+
+    fun replayStarted(fileName: String, intervalTicks: Int): String =
+        "リプレイを開始しました（間隔: $intervalTicks tick）: $fileName"
+
+    fun replayResumed(): String = "リプレイを再開しました。"
+
+    fun replayPaused(): String = "リプレイを一時停止しました。"
+
+    fun replayStopped(): String = "リプレイを停止しました。"
+
+    fun replaySeeked(millis: Long): String = "リプレイを ${millis}ms へ移動しました。"
+
+    fun replayTaskStarted(intervalTicks: Int): String =
+        "リプレイ更新タスクを開始しました（間隔: $intervalTicks tick）。"
+
+    fun replayTaskStopped(): String = "リプレイ更新タスクを停止しました。"
+
+    fun replayNoDefaultFile(): String = "既定のリプレイファイルが設定されていません。"
+
+    fun replayFileTooLarge(fileName: String, maxFileSizeMib: Int): String =
+        "リプレイファイルが上限を超えています（上限: ${maxFileSizeMib}MiB）: $fileName"
+
+    fun replayLoadFailed(fileName: String, reason: String): String =
+        "リプレイの読み込みに失敗しました: $fileName ($reason)"
+
+    fun replayFailed(reason: String): String = "リプレイの処理に失敗しました: $reason"
+
     fun moduleInitialized(name: String): String = "モジュールを初期化しました: $name"
 
     fun moduleShutdown(name: String): String = "モジュールを停止しました: $name"

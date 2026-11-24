@@ -1,5 +1,7 @@
 package com.woxloi.serverreplay.core
 
+import com.woxloi.serverreplay.replay.ReplayState
+
 /**
  * プレイヤー向けの日本語メッセージを集約する。
  *
@@ -24,6 +26,45 @@ object Messages {
 
     fun status(version: String, modules: String, debug: String): String =
         withPrefix("バージョン: $version / 有効なモジュール: $modules / デバッグログ: $debug")
+
+    fun replayDisabled(): String = withPrefix("リプレイ再生は無効です。")
+
+    fun replayStatus(state: ReplayState, elapsedMillis: Long, fileName: String?): String =
+        withPrefix("リプレイ: ${replayStateLabel(state)} / 経過: ${elapsedMillis}ms / ファイル: ${fileName ?: "なし"}")
+
+    fun replayLoadingStatus(fileName: String): String =
+        withPrefix("リプレイ: 読み込み中 / ファイル: $fileName")
+
+    fun replayFailedStatus(): String = withPrefix("リプレイ: 失敗")
+
+    fun replayLoading(fileName: String): String = withPrefix("リプレイを読み込んでいます: $fileName")
+
+    fun replayStarted(fileName: String): String = withPrefix("リプレイを開始しました: $fileName")
+
+    fun replayPaused(): String = withPrefix("リプレイを一時停止しました。")
+
+    fun replayStopped(): String = withPrefix("リプレイを停止しました。")
+
+    fun replayResumed(): String = withPrefix("リプレイを再開しました。")
+
+    fun replaySeeked(millis: Long): String = withPrefix("リプレイを ${millis}ms へ移動しました。")
+
+    fun replayNoDefaultFile(): String =
+        withPrefix("既定のリプレイファイルが設定されていないため、ファイル名を指定してください。")
+
+    fun replayFileTooLarge(maxMib: Int): String =
+        withPrefix("リプレイファイルが大きすぎます（上限: ${maxMib}MiB）。")
+
+    fun replayInvalidArgument(reason: String): String = withPrefix("引数が不正です: $reason")
+
+    fun replayFailed(reason: String): String = withPrefix("リプレイの処理に失敗しました: $reason")
+
+    private fun replayStateLabel(state: ReplayState): String = when (state) {
+        ReplayState.IDLE -> "未再生"
+        ReplayState.PLAYING -> "再生中"
+        ReplayState.PAUSED -> "一時停止"
+        ReplayState.ENDED -> "終了"
+    }
 
     private fun withPrefix(body: String): String = ServerReplayPrefix.LEGACY + body
 }

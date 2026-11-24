@@ -15,6 +15,18 @@ data class ServerReplayConfig(
 
     /** 記録をファイルへ保存するか。デフォルトは false。 */
     val storageEnabled: Boolean,
+
+    /** リプレイ再生を有効にするか。デフォルトは false。 */
+    val replayEnabled: Boolean,
+
+    /** 再生更新間隔（tick）。1 以上 20 以下。 */
+    val replayTickIntervalTicks: Int,
+
+    /** `start` にファイル名を省略した場合に使うファイル名。未設定の場合は null。 */
+    val replayDefaultFile: String?,
+
+    /** 読み込む `.srr` ファイルの上限（MiB）。1 以上。 */
+    val replayMaxFileSizeMib: Int,
 )
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */

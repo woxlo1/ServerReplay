@@ -103,4 +103,65 @@ class ConfigParserTest {
             assertTrue(result.reason.contains("1 以上"))
         }
     }
+
+    @Test
+    fun `再生設定が未指定なら安全側のデフォルトを使用する`() {
+        val result = ConfigParser.parse(emptyMap())
+
+        assertTrue(result is ConfigLoadResult.Success)
+        assertEquals(false, result.config.replayEnabled)
+        assertEquals(1, result.config.replayTickIntervalTicks)
+        assertEquals(null, result.config.replayDefaultFile)
+        assertEquals(64, result.config.replayMaxFileSizeMib)
+    }
+
+    @Test
+    fun `再生設定の有効無効と間隔と上限を読み込む`() {
+        val result = ConfigParser.parse(
+            mapOf(
+                "replay.enabled" to true,
+                "replay.tick-interval-ticks" to 5,
+                "replay.default-file" to "server_01-a.srr",
+                "replay.max-file-size-mib" to 128,
+            )
+        )
+
+        assertTrue(result is ConfigLoadResult.Success)
+        assertEquals(true, result.config.replayEnabled)
+        assertEquals(5, result.config.replayTickIntervalTicks)
+        assertEquals("server_01-a.srr", result.config.replayDefaultFile)
+        assertEquals(128, result.config.replayMaxFileSizeMib)
+    }
+
+    @Test
+    fun `再生設定の型や範囲が不正なら日本語の理由を返す`() {
+        val enabled = ConfigParser.parse(mapOf("replay.enabled" to "yes"))
+        assertTrue(enabled is ConfigLoadResult.Failure)
+        assertTrue(enabled.reason.contains("replay.enabled"))
+
+        listOf(0, 21, "1").forEach { value ->
+            val interval = ConfigParser.parse(mapOf("replay.tick-interval-ticks" to value))
+            assertTrue(interval is ConfigLoadResult.Failure)
+            assertTrue(interval.reason.contains("replay.tick-interval-ticks"))
+        }
+
+        listOf(0, "64").forEach { value ->
+            val maxSize = ConfigParser.parse(mapOf("replay.max-file-size-mib" to value))
+            assertTrue(maxSize is ConfigLoadResult.Failure)
+            assertTrue(maxSize.reason.contains("replay.max-file-size-mib"))
+        }
+    }
+
+    @Test
+    fun `既定ファイル名は安全な形式だけを受け付ける`() {
+        val valid = ConfigParser.parse(mapOf("replay.default-file" to "server_01-a.srr"))
+        assertTrue(valid is ConfigLoadResult.Success)
+        assertEquals("server_01-a.srr", valid.config.replayDefaultFile)
+
+        listOf("", "server", "server.txt", "../server.srr", "sub/server.srr", "日本語.srr").forEach { name ->
+            val result = ConfigParser.parse(mapOf("replay.default-file" to name))
+            assertTrue(result is ConfigLoadResult.Failure, "拒否されませんでした: $name")
+            assertTrue(result.reason.contains("replay.default-file"))
+        }
+    }
 }
