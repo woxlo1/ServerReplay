@@ -67,3 +67,4 @@ PR の必須チェックは `build` が 43 秒、`test` が 51 秒で pass し�
 時刻指定のスナップショット検索は [スナップショット索引設計](PHASE2_SNAPSHOT_INDEX.md) の追加スライスとして実装・検証済みです。
 カーソルと索引を統合したサーバー不要の再生セッションは [再生セッション設計](PHASE2_SESSION_DESIGN.md) に記録しています。
 スナップショットとイベントから状態を導出する変換は [状態投影設計](PHASE2_PROJECTION_DESIGN.md) に記録しています。
+サーバー統合の契約は [サーバー統合設計](PHASE2_SERVER_INTEGRATION_DESIGN.md) に記録しており、そのサーバー不要スライスとして `ReplayPaths` を実装・検証しました。
