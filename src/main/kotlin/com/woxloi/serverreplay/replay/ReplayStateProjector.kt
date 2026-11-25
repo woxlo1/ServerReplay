@@ -1,6 +1,7 @@
 package com.woxloi.serverreplay.replay
 
 import com.woxloi.serverreplay.recording.EventRecorder
+import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.RecordingSnapshot
 import com.woxloi.serverreplay.recording.SnapshotRecorder
@@ -24,7 +25,11 @@ object ReplayStateProjector {
         events: List<RecordingEvent>,
     ): ReplayProjectedState {
         val players = LinkedHashSet<String>()
-        snapshot.players.forEach { players.add(it.name) }
+        val poses = LinkedHashMap<String, ReplayPlayerPose>()
+        snapshot.players.forEach { player ->
+            players.add(player.name)
+            poses[player.uuid] = poseOf(player)
+        }
 
         val blocks = LinkedHashMap<ReplayBlockPosition, String?>()
         var applied = 0
@@ -49,7 +54,9 @@ object ReplayStateProjector {
                     applied++
                 }
                 EventRecorder.TYPE_PLAYER_QUIT -> {
-                    players.remove(playerName(event))
+                    val name = playerName(event)
+                    players.remove(name)
+                    poses.entries.removeAll { it.value.name == name }
                     applied++
                 }
                 EventRecorder.TYPE_BLOCK_BREAK -> {
@@ -71,11 +78,22 @@ object ReplayStateProjector {
             raining = snapshot.raining,
             thundering = snapshot.thundering,
             playerNames = players.toSet(),
+            playerPoses = poses.toMap(),
             blockChanges = blocks.toMap(),
             appliedEventCount = applied,
             ignoredEventCount = ignored,
         )
     }
+
+    private fun poseOf(player: PlayerSnapshot): ReplayPlayerPose = ReplayPlayerPose(
+        uuid = player.uuid,
+        name = player.name,
+        x = player.x,
+        y = player.y,
+        z = player.z,
+        yaw = player.yaw,
+        pitch = player.pitch,
+    )
 
     private fun playerName(event: RecordingEvent): String =
         event.fields[FIELD_PLAYER]?.takeIf { it.isNotBlank() }

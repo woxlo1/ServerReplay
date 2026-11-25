@@ -24,6 +24,8 @@ class ReplayStateProjectorTest {
         assertTrue(state.raining)
         assertFalse(state.thundering)
         assertEquals(setOf("a", "b"), state.playerNames)
+        assertEquals(setOf("uuid-a", "uuid-b"), state.playerPoses.keys)
+        assertEquals("a", state.playerPoses["uuid-a"]!!.name)
         assertTrue(state.blockChanges.isEmpty())
         assertEquals(0, state.appliedEventCount)
         assertEquals(0, state.ignoredEventCount)
@@ -35,6 +37,7 @@ class ReplayStateProjectorTest {
         val state = ReplayStateProjector.project(snapshot(), events)
 
         assertEquals(setOf("b", "c"), state.playerNames)
+        assertEquals(setOf("uuid-b"), state.playerPoses.keys)
         assertEquals(2, state.appliedEventCount)
         assertEquals(0, state.ignoredEventCount)
     }
@@ -146,6 +149,7 @@ class ReplayStateProjectorTest {
         events.clear()
 
         assertEquals(setOf("a", "b"), state.playerNames)
+        assertEquals(setOf("uuid-a"), state.playerPoses.keys)
         assertEquals(1, state.appliedEventCount)
     }
 

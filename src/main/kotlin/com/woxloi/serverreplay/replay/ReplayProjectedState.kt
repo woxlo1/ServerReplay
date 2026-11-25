@@ -25,6 +25,9 @@ data class ReplayProjectedState(
     /** 投影時点に存在するプレイヤー名。 */
     val playerNames: Set<String>,
 
+    /** UUID 文字列をキーにした、スナップショット由来のプレイヤー姿勢。 */
+    val playerPoses: Map<String, ReplayPlayerPose> = emptyMap(),
+
     /** 座標ごとのブロック変更。 */
     val blockChanges: Map<ReplayBlockPosition, String?>,
 
