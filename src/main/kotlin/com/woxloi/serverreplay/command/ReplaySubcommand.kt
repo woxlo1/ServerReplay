@@ -2,8 +2,10 @@ package com.woxloi.serverreplay.command
 
 import com.woxloi.serverreplay.core.Messages
 import com.woxloi.serverreplay.replay.ReplayActionResult
+import com.woxloi.serverreplay.replay.ReplayInitiator
 import com.woxloi.serverreplay.replay.ReplayOperations
 import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
 
 /** `/sr replay <status|start|pause|stop|seek>` を処理する。 */
 class ReplaySubcommand(private val service: ReplayOperations?) : Subcommand {
@@ -41,7 +43,10 @@ class ReplaySubcommand(private val service: ReplayOperations?) : Subcommand {
                     return
                 }
                 sendResult(sender, when (action) {
-                    "start" -> replay.start(args.getOrNull(1))
+                    "start" -> replay.start(
+                        args.getOrNull(1),
+                        ReplayInitiator(playerId = (sender as? Player)?.uniqueId),
+                    )
                     "pause" -> replay.pause()
                     "stop" -> replay.stop()
                     else -> {
