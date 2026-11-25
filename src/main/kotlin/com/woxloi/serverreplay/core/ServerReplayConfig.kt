@@ -27,6 +27,9 @@ data class ServerReplayConfig(
 
     /** 読み込む `.srr` ファイルの上限（MiB）。1 以上。 */
     val replayMaxFileSizeMib: Int,
+
+    /** リプレイ開始時に Multiverse-Core の専用ワールドを使うか。デフォルトは false。 */
+    val replayWorldEnabled: Boolean,
 )
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */

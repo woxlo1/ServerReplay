@@ -49,6 +49,35 @@ object ConsoleMessages {
     fun replayConfigured(enabled: Boolean, intervalTicks: Int, maxFileSizeMib: Int): String =
         "リプレイ設定を読み込みました（有効: ${if (enabled) "有効" else "無効"} / 間隔: $intervalTicks tick / 上限: ${maxFileSizeMib}MiB）。"
 
+    fun replayWorldConfigured(enabled: Boolean): String =
+        "リプレイ専用ワールド: ${if (enabled) "有効" else "無効"}。"
+
+    fun replayWorldUnavailable(): String =
+        "Multiverse-Core が利用できないため、リプレイ専用ワールドを開始できません。"
+
+    fun replayWorldCreating(worldName: String): String = "リプレイ専用ワールドを作成しています: $worldName"
+
+    fun replayWorldCreated(worldName: String): String = "リプレイ専用ワールドを作成しました: $worldName"
+
+    fun replayWorldCreateFailed(worldName: String, reason: String): String =
+        "リプレイ専用ワールドの作成に失敗しました: $worldName ($reason)"
+
+    fun replayWorldEntered(worldName: String, participants: Int): String =
+        "リプレイ専用ワールドへ移動しました: $worldName（参加者: $participants 人）"
+
+    fun replayWorldEnterFailed(worldName: String, reason: String): String =
+        "リプレイ専用ワールドへの移動に失敗しました: $worldName ($reason)"
+
+    fun replayWorldExited(worldName: String): String = "リプレイ専用ワールドから退出しました: $worldName"
+
+    fun replayWorldExitFailed(worldName: String, reason: String): String =
+        "リプレイ専用ワールドからの退出に失敗しました: $worldName ($reason)"
+
+    fun replayWorldDeleted(worldName: String): String = "リプレイ専用ワールドを削除しました: $worldName"
+
+    fun replayWorldDeleteFailed(worldName: String, reason: String): String =
+        "リプレイ専用ワールドの削除に失敗しました: $worldName ($reason)"
+
     fun replayLoadStarted(fileName: String): String = "リプレイの読み込みを開始しました: $fileName"
 
     fun replayLoaded(fileName: String, events: Int): String =

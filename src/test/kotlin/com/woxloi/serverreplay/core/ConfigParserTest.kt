@@ -113,6 +113,7 @@ class ConfigParserTest {
         assertEquals(1, result.config.replayTickIntervalTicks)
         assertEquals(null, result.config.replayDefaultFile)
         assertEquals(64, result.config.replayMaxFileSizeMib)
+        assertEquals(false, result.config.replayWorldEnabled)
     }
 
     @Test
@@ -123,6 +124,7 @@ class ConfigParserTest {
                 "replay.tick-interval-ticks" to 5,
                 "replay.default-file" to "server_01-a.srr",
                 "replay.max-file-size-mib" to 128,
+                "replay.world.enabled" to true,
             )
         )
 
@@ -131,6 +133,7 @@ class ConfigParserTest {
         assertEquals(5, result.config.replayTickIntervalTicks)
         assertEquals("server_01-a.srr", result.config.replayDefaultFile)
         assertEquals(128, result.config.replayMaxFileSizeMib)
+        assertEquals(true, result.config.replayWorldEnabled)
     }
 
     @Test
@@ -150,6 +153,10 @@ class ConfigParserTest {
             assertTrue(maxSize is ConfigLoadResult.Failure)
             assertTrue(maxSize.reason.contains("replay.max-file-size-mib"))
         }
+
+        val world = ConfigParser.parse(mapOf("replay.world.enabled" to "yes"))
+        assertTrue(world is ConfigLoadResult.Failure)
+        assertTrue(world.reason.contains("replay.world.enabled"))
     }
 
     @Test

@@ -65,6 +65,17 @@ class MessagesTest {
             ConsoleMessages.replayFileTooLarge("server_01.srr", 64),
             ConsoleMessages.replayLoadFailed("server_01.srr", "破損"),
             ConsoleMessages.replayFailed("失敗"),
+            ConsoleMessages.replayWorldConfigured(true),
+            ConsoleMessages.replayWorldUnavailable(),
+            ConsoleMessages.replayWorldCreating("replay_mcid_world"),
+            ConsoleMessages.replayWorldCreated("replay_mcid_world"),
+            ConsoleMessages.replayWorldCreateFailed("replay_mcid_world", "理由"),
+            ConsoleMessages.replayWorldEntered("replay_mcid_world", 1),
+            ConsoleMessages.replayWorldEnterFailed("replay_mcid_world", "理由"),
+            ConsoleMessages.replayWorldExited("replay_mcid_world"),
+            ConsoleMessages.replayWorldExitFailed("replay_mcid_world", "理由"),
+            ConsoleMessages.replayWorldDeleted("replay_mcid_world"),
+            ConsoleMessages.replayWorldDeleteFailed("replay_mcid_world", "理由"),
         )
 
         messages.forEach { message ->
@@ -73,6 +84,18 @@ class MessagesTest {
         }
         assertTrue(ConsoleMessages.replayLoaded("server_01.srr", 12).contains("12"))
         assertTrue(ConsoleMessages.replayConfigured(true, 2, 64).contains("64MiB"))
+    }
+
+    @Test
+    fun `専用ワールドのメッセージは日本語で共通プレフィックスを持つ`() {
+        val started = Messages.replayStartedInWorld("server.srr", "replay_mcid_world")
+
+        assertTrue(started.startsWith(ServerReplayPrefix.LEGACY))
+        assertTrue(started.contains("replay_mcid_world"))
+        assertTrue(Messages.replayWorldUnavailable().contains("利用できません"))
+        assertTrue(Messages.replayWorldCreationFailed().contains("作成"))
+        assertTrue(Messages.replayWorldEnterFailed().contains("移動"))
+        assertTrue(Messages.replayWorldCleanupFailed().contains("削除"))
     }
 
     @Test
