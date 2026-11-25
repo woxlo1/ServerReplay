@@ -40,6 +40,7 @@ class ConfigManager(private val plugin: JavaPlugin) {
         private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
         private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
         private const val REPLAY_MAX_FILE_SIZE_KEY = "replay.max-file-size-mib"
+        private const val REPLAY_WORLD_ENABLED_KEY = "replay.world.enabled"
 
         /** FileConfiguration から型付きパーサーへ渡す値だけを取り出す。テストからも呼べる。 */
         internal fun valuesFrom(config: FileConfiguration): Map<String, Any?> = mapOf(
@@ -52,6 +53,7 @@ class ConfigManager(private val plugin: JavaPlugin) {
             REPLAY_TICK_INTERVAL_KEY to config.get(REPLAY_TICK_INTERVAL_KEY),
             REPLAY_DEFAULT_FILE_KEY to config.get(REPLAY_DEFAULT_FILE_KEY),
             REPLAY_MAX_FILE_SIZE_KEY to config.get(REPLAY_MAX_FILE_SIZE_KEY),
+            REPLAY_WORLD_ENABLED_KEY to config.get(REPLAY_WORLD_ENABLED_KEY),
         )
     }
 }

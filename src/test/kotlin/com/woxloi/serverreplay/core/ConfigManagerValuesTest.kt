@@ -25,6 +25,8 @@ class ConfigManagerValuesTest {
               tick-interval-ticks: 4
               default-file: server_01.srr
               max-file-size-mib: 32
+              world:
+                enabled: true
             """.trimIndent()
         )
 
@@ -34,6 +36,7 @@ class ConfigManagerValuesTest {
         assertEquals(4, values["replay.tick-interval-ticks"])
         assertEquals("server_01.srr", values["replay.default-file"])
         assertEquals(32, values["replay.max-file-size-mib"])
+        assertEquals(true, values["replay.world.enabled"])
 
         val result = ConfigParser.parse(values)
         assertTrue(result is ConfigLoadResult.Success)
@@ -42,5 +45,6 @@ class ConfigManagerValuesTest {
         assertEquals(4, result.config.replayTickIntervalTicks)
         assertEquals("server_01.srr", result.config.replayDefaultFile)
         assertEquals(32, result.config.replayMaxFileSizeMib)
+        assertEquals(true, result.config.replayWorldEnabled)
     }
 }
