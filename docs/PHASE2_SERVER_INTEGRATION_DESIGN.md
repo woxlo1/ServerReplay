@@ -1,12 +1,13 @@
-# Phase 2 サーバー統合設計（Paper スモーク未検証）
+# Phase 2 サーバー統合設計（Paper スモークで状態操作を確認）
 
 ## 目的
 
 サーバー不要リプレイコアを、Bukkit / Paper のライフサイクル、設定、コマンド、
 スケジューラへ接続する方法を定義する。コア、設定、メッセージ、Bukkit 側の
 `ReplayService` / `ReplayModule` / `ReplaySubcommand` は実装済みである。
-ただし、実 Paper サーバー上での再生コマンドとタスク動作は未検証であり、
-リプレイ再生が利用可能であるとは主張しない。
+2026-11-25 の Paper 1.21.8 build 60 スモークで、status/log 限定の再生コマンド、
+不正パス拒否、タスク解除、ワールド非改変を確認した。プレイヤー、エンティティ、
+ブロックの実再生やサポートティア、一般提供は主張しない。
 
 ## 前提とする実装済みコア
 
@@ -18,7 +19,7 @@
 これらは Bukkit に依存せず、同じ入力から同じ結果を返す。サーバー側はこのコアを呼び出すだけとし、
 コアへ Bukkit オブジェクトや実時刻を直接渡さない。
 
-## 対象範囲（実装済み・Paper 未検証）
+## 対象範囲（実装済み・Paper スモークで状態操作を確認）
 
 | コンポーネント | 担当 |
 |---|---|
@@ -33,6 +34,8 @@
 表のコンポーネントはすべて実装済みである。`ReplayService` は
 `ReplayScheduler` の境界越しに Bukkit スケジューラを使い、
 Bukkit モックではなく fake scheduler でサーバー不要に検証している。
+`ReplayModule.initialize()` は有効設定のとき `ReplayService.applyConfiguration()` を呼び、
+起動直後の `status` が有効設定を反映する。この初期状態の修正は PR #26 で行った。
 
 ## 設定契約
 
@@ -96,7 +99,7 @@ Bukkit モックではなく fake scheduler でサーバー不要に検証して
 - 公開 HTTP エンドポイント、シークレット、実ホスト名は導入しない。
 - 実ワールドを変更しないため、再生による地形改変やブロック改変は発生しない。
 
-## 検証方針（サーバー不要テストは実行済み、Paper スモークは未実行）
+## 検証方針（サーバー不要テスト完了・Paper スモークで状態操作を確認）
 
 - サーバー不要の単体テストで、注入時刻による進行、pause / stop / seek、
   二重開始で基準時刻が変わらないこと、経過時刻のオーバーフロー拒否を確認する（実行済み、8 件）。
@@ -104,19 +107,21 @@ Bukkit モックではなく fake scheduler でサーバー不要に検証して
 - 設定の単体テストで、既定値、型、間隔の範囲、ファイル名形式、上限を確認する（追加 4 件、既存 1 件も拡張）。
 - メッセージの単体テストで、日本語、プレフィックス、色コードなしを確認する（実行済み、2 件）。
 - fake scheduler による service テストで、非同期読み込み、メインスレッド完了、
-  タスクキャンセル、一時停止と再開、破損ファイルの fail closed を確認する（実行済み、8 件）。
+  タスクキャンセル、一時停止と再開、破損ファイルの fail closed を確認する（実行済み、10 件）。
 - コマンドテストで、権限拒否、引数検証、応答、補完を確認する（実行済み、6 件）。
 - Bukkit モックは使用していない。Paper スモークで、プラグイン有効化、
-  `replay.enabled: true`、権限のある実コマンド、停止時のタスク解除を確認してから、
-  初めて利用可能と記載する。
-- 現時点ではサーバー不要テストのみ実行済みで、実 Paper サーバー上での再生は未実行である。
+  `replay.enabled: true`、権限のある実コマンド、停止時のタスク解除、不正パス拒否、
+  ワールド非改変を確認した。初期 `status` の不具合は PR #26 で修正し、
+  修正後 JAR で再確認している。詳細は `docs/PAPER_SMOKE.md` を参照。
+- 再生コマンドの status/log 動作は Paper スモークで確認済みだが、
+  実再生や一般提供を意味しない。
 
 ## このスライスで扱わないこと
 
-- Paper スモーク、Bukkit モック、実プレイヤーによるコマンド実行。
+- Bukkit モック。Paper 検証は状態表示とログに限定した一時スモークである。
 - プレイヤー / エンティティ / ブロックの実再生とワールド再構築。
 - デバッガー、カメラ、解析、永続化、暗号化、マイグレーション。
-- 「`/sr replay` が利用可能」というユーザー向けの主張。
+- サポートティア、一般提供、または「リプレイ全体が利用可能」という主張。
 
 ## 検証結果（ReplayPaths）
 
@@ -135,8 +140,8 @@ Bukkit モックではなく fake scheduler でサーバー不要に検証して
 | `.\gradlew.bat test --tests "*ReplayRunnerTest" --console=plain --no-daemon` | `BUILD SUCCESSFUL in 16s`。8 件すべて PASSED。 |
 | `.\gradlew.bat clean build --rerun-tasks --console=plain --no-daemon` | `BUILD SUCCESSFUL in 39s`。29 スイート / 121 テスト / failures 0 / errors 0 / skipped 0。 |
 
-この検証は注入時計によるサーバー不要の再生駆動に限定される。Bukkit スケジューラ、
-Paper スモーク、実コマンドは未実行であり、リプレイ再生が利用可能であるとは主張しない。
+この検証は注入時計によるサーバー不要の再生駆動に限定される。この段階では Bukkit スケジューラ、
+Paper スモーク、実コマンドは未実行だった。後の Paper スモークで status/log 操作を確認している。
 
 ## 検証結果（replay.* 設定と日本語メッセージ）
 
@@ -157,5 +162,20 @@ Paper スモーク、実コマンドは未実行であり、リプレイ再生�
 | `git diff --check` | 出力なし。 |
 
 この検証は fake scheduler と Bukkit 型の Proxy を使ったサーバー不要テストに限定される。
-Bukkit モック、Paper スモーク、実プレイヤーによるコマンド実行は未実行であり、
-リプレイ再生が利用可能であるとは主張しない。
+当時の Paper スモークと実プレイヤーによるコマンド実行は未実行だった。
+PR #26 で初期状態の回帰テスト 2 件を追加し、合計 143 件となっている。
+
+## 検証結果（PR #26 修正後・Paper スモーク）
+
+| コマンド | 結果 |
+|---|---|
+| `.\gradlew.bat test --tests "*ReplayServiceTest" --tests "*ReplaySubcommandTest" --tests "*ServerReplayCommandTest" --console=plain --no-daemon` | `BUILD SUCCESSFUL in 12s`。17 件すべて PASSED。 |
+| `.\gradlew.bat build --rerun-tasks --console=plain --no-daemon` | `BUILD SUCCESSFUL in 39s`。31 スイート / 143 テスト / failures 0 / errors 0 / skipped 0。 |
+| `git diff --check` | 出力なし。 |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File run-replay-smoke.ps1` | `SERVER_READY` / `BASELINE_DIRT` / `REPLAY_WORLD_UNCHANGED` / `SERVER_EXITED code=0`。 |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File run-replay-bot-smoke.ps1` | op ボットの 11 コマンドすべてが日本語応答を返し、`REPLAY_BOT_WORLD_UNCHANGED` / `SERVER_EXITED code=0`。 |
+
+初回 `status` は `[ServerReplay] リプレイ: 未再生 / 経過: 0ms / ファイル: なし` を返し、
+停止後も同じ状態へ戻った。停止後の `start ../evil.srr` は日本語の理由で拒否された。
+Bukkit モック、実再生、ワールド再構築、E2E は未実行であり、一般提供は主張しない。
+詳細な JAR ハッシュ、ログ、コマンド一覧は `docs/PAPER_SMOKE.md` を参照。
