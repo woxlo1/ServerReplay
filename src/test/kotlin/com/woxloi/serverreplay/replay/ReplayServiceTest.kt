@@ -2,7 +2,10 @@ package com.woxloi.serverreplay.replay
 
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.core.ServerReplayConfig
+import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.RecordingEvent
+import com.woxloi.serverreplay.recording.RecordingSnapshot
+import com.woxloi.serverreplay.recording.SnapshotRecorder
 import com.woxloi.serverreplay.recording.format.RecordingFileWriter
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -429,6 +432,182 @@ class ReplayServiceTest {
         assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
     }
 
+    @Test
+    fun `専用ワールドが有効ならブロック変更を適用する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val target = FakePlaybackTarget()
+        val frames = mutableListOf<ReplayFrame>()
+        val gateway = FakeWorldGateway()
+        writeReplayWithBlocks("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            gateway = gateway,
+            playbackTarget = target,
+            sink = { frame, _ -> frames += frame },
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        now = 110L
+        scheduler.runRepeatingOnce()
+
+        assertEquals(listOf("apply:replay_server_world:1"), target.calls)
+        assertEquals(1, frames.size)
+        assertTrue(service.statusMessage().contains("再生中"))
+    }
+
+    @Test
+    fun `ワールド無効と投影状態なしでは block target を呼ばない`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val disabledTarget = FakePlaybackTarget()
+        writeReplayWithBlocks("server.srr")
+        val disabledService = newService(
+            scheduler,
+            config(worldEnabled = false),
+            clock = { now },
+            playbackTarget = disabledTarget,
+        )
+
+        startAndLoad(scheduler, disabledService, ReplayInitiator(UUID.randomUUID()))
+        now = 120L
+        scheduler.runRepeatingOnce()
+
+        assertTrue(disabledTarget.calls.isEmpty())
+
+        val noSnapshotScheduler = FakeScheduler()
+        val noSnapshotTarget = FakePlaybackTarget()
+        writeReplay("server.srr")
+        val noSnapshotService = newService(
+            noSnapshotScheduler,
+            config(worldEnabled = true),
+            clock = { 100L },
+            playbackTarget = noSnapshotTarget,
+        )
+
+        startAndLoad(noSnapshotScheduler, noSnapshotService, ReplayInitiator(UUID.randomUUID()))
+        noSnapshotScheduler.runRepeatingOnce()
+
+        assertTrue(noSnapshotTarget.calls.isEmpty())
+    }
+
+    @Test
+    fun `target の適用失敗で停止しワールドを削除する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        val notifier = RecordingNotifier()
+        val target = FakePlaybackTarget(applyResult = ReplayPlaybackResult.Failure("適用拒否"))
+        writeReplayWithBlocks("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            gateway = gateway,
+            notifier = notifier,
+            playbackTarget = target,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        now = 110L
+        scheduler.runRepeatingOnce()
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertEquals(0, scheduler.activeRepeatingCount())
+        assertEquals(
+            listOf("apply:replay_server_world:1", "reset:replay_server_world"),
+            target.calls,
+        )
+        assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
+        assertTrue(notifier.messages.any { it.contains("ブロック再生") })
+    }
+
+    @Test
+    fun `プランナーが拒否した変更は target へ渡さない`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val target = FakePlaybackTarget()
+        writeReplayWithBlocks("server.srr", blockType = "X".repeat(129))
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            playbackTarget = target,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        now = 110L
+        scheduler.runRepeatingOnce()
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertEquals(listOf("reset:replay_server_world"), target.calls)
+    }
+
+    @Test
+    fun `seek は reset してから移動先の状態を適用する`() {
+        val scheduler = FakeScheduler()
+        val target = FakePlaybackTarget()
+        writeReplayWithBlocks("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            playbackTarget = target,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        val seeked = service.seek(0L)
+
+        assertTrue(seeked is ReplayActionResult.Success)
+        assertEquals(
+            listOf("reset:replay_server_world", "apply:replay_server_world:0"),
+            target.calls,
+        )
+    }
+
+    @Test
+    fun `全ての清掃経路で target を reset する`() {
+        for (case in listOf("stop", "reload", "shutdown", "end", "fatal")) {
+            var now = 100L
+            val scheduler = FakeScheduler()
+            val gateway = FakeWorldGateway()
+            val target = FakePlaybackTarget()
+            val sink: ReplayFrameSink = if (case == "fatal") {
+                { _, _ -> throw IllegalStateException("描画失敗") }
+            } else {
+                { _, _ -> Unit }
+            }
+            writeReplayWithBlocks("server.srr")
+            val service = newService(
+                scheduler,
+                config(worldEnabled = true),
+                clock = { now },
+                gateway = gateway,
+                playbackTarget = target,
+                sink = sink,
+            )
+            startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+            when (case) {
+                "stop" -> service.stop()
+                "reload" -> service.onConfigReloaded()
+                "shutdown" -> service.shutdown()
+                "end" -> {
+                    now = 200L
+                    scheduler.runRepeatingOnce()
+                }
+                "fatal" -> {
+                    now = 110L
+                    scheduler.runRepeatingOnce()
+                }
+            }
+
+            assertEquals("reset:replay_server_world", target.calls.lastOrNull(), case)
+            assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2), case)
+        }
+    }
+
     private fun startAndLoad(
         scheduler: FakeScheduler,
         service: ReplayService,
@@ -450,6 +629,46 @@ class ReplayServiceTest {
         }
     }
 
+    private fun writeReplayWithBlocks(name: String, blockType: String = "STONE") {
+        val snapshot = RecordingSnapshot(100L, "smoke", 0L, false, false, emptyList())
+        val file = File(records(), name)
+        RecordingFileWriter(file.outputStream(), "server", 100L).use { writer ->
+            writer.write(
+                RecordingEvent(
+                    sequence = 0L,
+                    timestampNanos = 100L,
+                    type = SnapshotRecorder.TYPE_SNAPSHOT,
+                    world = snapshot.world,
+                    fields = snapshot.toFields(),
+                ),
+            )
+            writer.write(
+                RecordingEvent(
+                    sequence = 1L,
+                    timestampNanos = 110L,
+                    type = EventRecorder.TYPE_BLOCK_PLACE,
+                    world = "smoke",
+                    fields = mapOf(
+                        "player" to "Tester",
+                        "block_type" to blockType,
+                        "x" to "1",
+                        "y" to "2",
+                        "z" to "3",
+                    ),
+                ),
+            )
+            writer.write(
+                RecordingEvent(
+                    sequence = 2L,
+                    timestampNanos = 120L,
+                    type = "PLAYER_JOIN",
+                    world = "smoke",
+                    fields = mapOf("player" to "Tester"),
+                ),
+            )
+        }
+    }
+
     private fun testLogger(): PluginLogger =
         PluginLogger(Logger.getLogger("serverreplay-service-test-${System.nanoTime()}"))
 
@@ -460,6 +679,7 @@ class ReplayServiceTest {
         sink: ReplayFrameSink = { _, _ -> },
         gateway: ReplayWorldGateway = FakeWorldGateway(),
         notifier: ReplayNotifier = ReplayNotifier.NO_OP,
+        playbackTarget: ReplayPlaybackTarget = NoOpReplayPlaybackTarget,
     ): ReplayService = ReplayService(
         scheduler = scheduler,
         configProvider = { config },
@@ -469,6 +689,7 @@ class ReplayServiceTest {
         sink = sink,
         worldGateway = gateway,
         notifier = notifier,
+        playbackTarget = playbackTarget,
     )
 
     private fun config(
@@ -570,6 +791,27 @@ class ReplayServiceTest {
         override fun delete(id: ReplayWorldId): ReplayWorldResult {
             calls += "delete"
             return deleteResult
+        }
+    }
+
+    private class FakePlaybackTarget(
+        private val applyResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
+        private val resetResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
+    ) : ReplayPlaybackTarget {
+        val calls = mutableListOf<String>()
+
+        override fun apply(world: ReplayWorldId, changes: List<ReplayBlockChange>): ReplayPlaybackResult {
+            calls += "apply:${world.worldName}:${changes.size}"
+            return if (applyResult is ReplayPlaybackResult.Success) {
+                ReplayPlaybackResult.Success(changes.size)
+            } else {
+                applyResult
+            }
+        }
+
+        override fun reset(world: ReplayWorldId): ReplayPlaybackResult {
+            calls += "reset:${world.worldName}"
+            return resetResult
         }
     }
 
