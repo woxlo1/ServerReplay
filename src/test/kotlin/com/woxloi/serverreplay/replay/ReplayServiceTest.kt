@@ -33,6 +33,26 @@ class ReplayServiceTest {
     }
 
     @Test
+    fun `モジュール初期化で有効設定なら未再生状態として報告する`() {
+        val config = config(enabled = true)
+        val service = newService(FakeScheduler(), config)
+
+        ReplayModule(service, { config }, testLogger()).initialize()
+
+        assertTrue(service.statusMessage().contains("未再生"))
+    }
+
+    @Test
+    fun `モジュール初期化で無効設定なら無効状態を保つ`() {
+        val config = config(enabled = false)
+        val service = newService(FakeScheduler(), config)
+
+        ReplayModule(service, { config }, testLogger()).initialize()
+
+        assertTrue(service.statusMessage().contains("無効"))
+    }
+
+    @Test
     fun `非同期読み込みの完了をメインスレッドへ反映して再生する`() {
         var now = 100L
         val scheduler = FakeScheduler()
@@ -197,6 +217,9 @@ class ReplayServiceTest {
         }
     }
 
+    private fun testLogger(): PluginLogger =
+        PluginLogger(Logger.getLogger("serverreplay-service-test-${System.nanoTime()}"))
+
     private fun newService(
         scheduler: FakeScheduler,
         config: ServerReplayConfig,
@@ -207,7 +230,7 @@ class ReplayServiceTest {
         configProvider = { config },
         recordsDirectory = records(),
         clock = clock,
-        logger = PluginLogger(Logger.getLogger("serverreplay-service-test-${System.nanoTime()}")),
+        logger = testLogger(),
         sink = sink,
     )
 

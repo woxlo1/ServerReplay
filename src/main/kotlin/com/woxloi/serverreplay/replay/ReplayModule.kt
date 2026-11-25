@@ -1,26 +1,27 @@
 package com.woxloi.serverreplay.replay
 
-import com.woxloi.serverreplay.core.ConfigManager
 import com.woxloi.serverreplay.core.ConsoleMessages
 import com.woxloi.serverreplay.core.ModuleInitializationException
 import com.woxloi.serverreplay.core.PluginLogger
+import com.woxloi.serverreplay.core.ServerReplayConfig
 import com.woxloi.serverreplay.core.ServerReplayModule
 
 /**
  * リプレイ service をモジュールライフサイクルへ接続する。
  *
  * `replay.enabled` が false の場合は service を停止状態に保ち、タスクを登録しない。
+ * true の場合は初期状態を未再生へ移行し、最初の `/sr replay status` が有効設定を反映する。
  */
 class ReplayModule(
     private val service: ReplayService,
-    private val configManager: ConfigManager,
+    private val configProvider: () -> ServerReplayConfig?,
     private val logger: PluginLogger,
 ) : ServerReplayModule {
 
     override val name = "replay"
 
     override fun initialize() {
-        val config = configManager.current()
+        val config = configProvider()
             ?: throw ModuleInitializationException("リプレイ設定が読み込まれていません。")
 
         if (!config.replayEnabled) {
@@ -29,6 +30,7 @@ class ReplayModule(
             return
         }
 
+        service.applyConfiguration()
         logger.info(
             ConsoleMessages.replayConfigured(
                 enabled = true,

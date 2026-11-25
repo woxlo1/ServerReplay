@@ -173,14 +173,19 @@ class ReplayService(
         return ReplayActionResult.Success(Messages.replaySeeked(millis))
     }
 
-    /** 設定再読み込み後に状態を破棄する。有効設定なら未再生状態へ戻る。 */
-    override fun onConfigReloaded() {
-        val hadState = runner != null || status != ReplayServiceStatus.DISABLED
+    /** 現在の設定を状態へ反映する。有効設定なら未再生、無効設定なら停止状態にする。 */
+    fun applyConfiguration() {
         cancelTasks()
         generation++
         runner = null
         fileName = null
         status = if (enabledConfig() != null) ReplayServiceStatus.IDLE else ReplayServiceStatus.DISABLED
+    }
+
+    /** 設定再読み込み後に状態を破棄する。有効設定なら未再生状態へ戻る。 */
+    override fun onConfigReloaded() {
+        val hadState = runner != null || status != ReplayServiceStatus.DISABLED
+        applyConfiguration()
         if (hadState) {
             logger.info(ConsoleMessages.replayReloadStopped())
         }

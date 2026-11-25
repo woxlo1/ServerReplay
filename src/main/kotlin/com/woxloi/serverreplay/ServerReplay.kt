@@ -55,7 +55,7 @@ class ServerReplay : JavaPlugin() {
 
         manager.register(ConfigurationModule(configManager, logger))
         manager.register(RecordingModule(this, configManager, logger))
-        manager.register(ReplayModule(replayService, configManager, logger))
+        manager.register(ReplayModule(replayService, configManager::current, logger))
         manager.register(CommandModule(this, configManager, manager, replayService, logger))
 
         logger.info(ConsoleMessages.enabling())
