@@ -7,7 +7,9 @@ import com.woxloi.serverreplay.core.ConfigurationModule
 import com.woxloi.serverreplay.core.ModuleManager
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.recording.RecordingModule
+import com.woxloi.serverreplay.replay.BukkitReplayNotifier
 import com.woxloi.serverreplay.replay.BukkitReplayScheduler
+import com.woxloi.serverreplay.replay.MultiverseReplayWorldGateway
 import com.woxloi.serverreplay.replay.ReplayModule
 import com.woxloi.serverreplay.replay.ReplayService
 import org.bukkit.plugin.java.JavaPlugin
@@ -38,6 +40,8 @@ class ServerReplay : JavaPlugin() {
             recordsDirectory = File(dataFolder, RECORD_DIRECTORY),
             clock = { System.nanoTime() },
             logger = logger,
+            worldGateway = MultiverseReplayWorldGateway(this, server.pluginManager),
+            notifier = BukkitReplayNotifier(this),
             sink = { frame, state ->
                 // 毎 tick ではなく、1 秒以上進んだときだけデバッグログを出す。
                 if (lastLoggedNanos < 0L || frame.elapsedNanos - lastLoggedNanos >= ONE_SECOND_NANOS) {

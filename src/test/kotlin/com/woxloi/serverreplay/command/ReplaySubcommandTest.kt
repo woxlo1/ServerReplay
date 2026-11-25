@@ -5,11 +5,14 @@ import com.woxloi.serverreplay.core.Messages
 import com.woxloi.serverreplay.core.ModuleManager
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.replay.ReplayActionResult
+import com.woxloi.serverreplay.replay.ReplayInitiator
 import com.woxloi.serverreplay.replay.ReplayOperations
 import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
 import sun.misc.Unsafe
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
+import java.util.UUID
 import java.util.logging.Logger
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,7 +85,26 @@ class ReplaySubcommandTest {
         )
 
         assertEquals("server.srr", ops.startedFile)
+        assertEquals(ReplayInitiator.CONSOLE, ops.lastInitiator)
         assertTrue(messages.firstOrNull()?.contains("開始") == true)
+    }
+
+    @Test
+    fun `start はプレイヤーの UUID を service へ渡す`() {
+        val messages = mutableListOf<String>()
+        val ops = FakeOperations()
+        val playerId = UUID.randomUUID()
+
+        subcommand(ops).execute(
+            playerSender(messages, setOf(Permissions.REPLAY), playerId),
+            "sr",
+            arrayOf("start", "server.srr"),
+            environment(ops),
+        )
+
+        assertEquals("server.srr", ops.startedFile)
+        assertEquals(ReplayInitiator(playerId), ops.lastInitiator)
+        assertTrue(ops.lastInitiator?.isPlayer == true)
     }
 
     @Test
@@ -170,10 +192,39 @@ class ReplaySubcommandTest {
         ) as CommandSender
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun playerSender(
+        messages: MutableList<String>,
+        permissions: Set<String>,
+        playerId: UUID,
+    ): Player {
+        val handler = InvocationHandler { _, method, args ->
+            when (method.name) {
+                "sendMessage" -> {
+                    val value = args?.firstOrNull()
+                    if (value is String) messages += value
+                    if (value is Array<*>) messages += value.filterIsInstance<String>()
+                    null
+                }
+
+                "hasPermission" -> permissions.contains(args?.firstOrNull() as? String)
+                "getUniqueId" -> playerId
+                "getName" -> "tester"
+                else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
+            }
+        }
+        return Proxy.newProxyInstance(
+            Player::class.java.classLoader,
+            arrayOf(Player::class.java),
+            handler,
+        ) as Player
+    }
+
     private class FakeOperations(private val statusText: String = "状態") : ReplayOperations {
         var statusCalls = 0
         var startCalls = 0
         var startedFile: String? = null
+        var lastInitiator: ReplayInitiator? = null
         var pauseCalls = 0
         var stopCalls = 0
         var seekCalls = 0
@@ -189,6 +240,11 @@ class ReplaySubcommandTest {
             startCalls++
             startedFile = requestedFile
             return ReplayActionResult.Success("リプレイを開始しました: ${requestedFile.orEmpty()}")
+        }
+
+        override fun start(requestedFile: String?, initiator: ReplayInitiator): ReplayActionResult {
+            lastInitiator = initiator
+            return start(requestedFile)
         }
 
         override fun pause(): ReplayActionResult {

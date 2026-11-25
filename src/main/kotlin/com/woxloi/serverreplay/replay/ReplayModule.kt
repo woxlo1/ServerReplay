@@ -24,6 +24,8 @@ class ReplayModule(
         val config = configProvider()
             ?: throw ModuleInitializationException("リプレイ設定が読み込まれていません。")
 
+        logger.info(ConsoleMessages.replayWorldConfigured(config.replayWorldEnabled))
+
         if (!config.replayEnabled) {
             service.shutdown()
             logger.info(ConsoleMessages.replayDisabled())

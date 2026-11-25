@@ -7,8 +7,9 @@
 Multiverse-Core の公開 API を任意依存（`softdepend`）として使う。
 
 この文書は設計記録である。Multiverse-Core adapter とリプレイ service の
-ライフサイクル境界はサーバー不要テストで検証済みだが、Bukkit 側の注入、
-Paper 上での Multiverse-Core 検証、ブロック／エンティティの実再生は完了していない。
+ライフサイクル境界はサーバー不要テストで検証済み、Bukkit 側への注入はコンパイルで
+確認済みだが、Paper 上での Multiverse-Core 検証、ブロック／エンティティの実再生は
+完了していない。
 
 ## 依存先の確認 evidence
 
