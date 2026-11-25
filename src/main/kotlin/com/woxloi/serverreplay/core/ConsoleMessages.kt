@@ -128,11 +128,32 @@ object ConsoleMessages {
     fun replayPlaybackFailed(reason: String): String =
         "リプレイのブロック再生に失敗しました: $reason"
 
+    fun replayPlaybackApplied(worldName: String, count: Int): String =
+        "リプレイのブロック変更を適用しました: $worldName（変更: $count 件）"
+
     fun replayPlaybackReset(worldName: String, count: Int): String =
         "リプレイのブロック再生状態を破棄しました: $worldName（変更: $count 件）"
 
     fun replayPlaybackResetFailed(reason: String): String =
         "リプレイのブロック再生状態の破棄に失敗しました: $reason"
+
+    fun replayPlaybackWrongThread(): String =
+        "リプレイのブロック再生はメインスレッドで実行する必要があります。"
+
+    fun replayPlaybackWorldMissing(worldName: String): String =
+        "リプレイ専用ワールドが見つかりません: $worldName"
+
+    fun replayPlaybackCoordinateInvalid(x: Int, y: Int, z: Int): String =
+        "リプレイ専用ワールドの範囲外座標です: ($x, $y, $z)"
+
+    fun replayPlaybackMaterialInvalid(blockType: String): String =
+        "記録されたブロック種別を解決できませんでした: $blockType"
+
+    fun replayPlaybackMaterialNotBlock(blockType: String): String =
+        "記録されたブロック種別はブロックではありません: $blockType"
+
+    fun replayPlaybackWriteFailed(worldName: String): String =
+        "リプレイ専用ワールドへのブロック書き込みに失敗しました: $worldName"
 
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 
