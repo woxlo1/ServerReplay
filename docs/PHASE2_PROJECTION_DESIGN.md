@@ -19,8 +19,11 @@
 - 投影は `RecordingSnapshot` を必須とする。スナップショットの `world` / `timeTicks` /
   `raining` / `thundering` をそのまま保持する。
 - 初期プレイヤー集合はスナップショットのプレイヤー名から生成する。
-  スナップショットはブロックを保持しないため、初期ブロック変更は空とする。
+  同時にスナップショットの `PlayerSnapshot` を `ReplayPlayerPose` へ変換し、
+  UUID 文字列をキーにした `playerPoses` を生成する。スナップショットはブロックを
+  保持しないため、初期ブロック変更は空とする。
 - `PLAYER_JOIN` / `PLAYER_QUIT` は `player` フィールドでプレイヤー集合を更新する。
+  `PLAYER_QUIT` は同名の `playerPoses` も取り除く。`PLAYER_JOIN` は姿勢を追加しない。
 - `BLOCK_PLACE` は `block_type` と `x` / `y` / `z` から配置を記録する。
   `BLOCK_BREAK` は同じ座標を破壊済みとして記録する。
 - スナップショットと異なるワールドのイベント、未知種別、`SNAPSHOT` イベントは適用せず、無視数に数える。
