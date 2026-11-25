@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 スモークでは status/log 限定のコマンド動作、不正パス拒否、停止時のタスク解除、ワールド非改変を確認しましたが、プレイヤー／エンティティ／ブロックの実再生や一般提供は主張しません。圧縮、SQLite インデックス、ワールド再構築、デバッガー、解析機能は未実装です。
+実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。プレイヤー／エンティティの実再生、E2E、一般提供は主張しません。圧縮、SQLite インデックス、ワールド再構築、デバッガー、解析機能は未実装です。
 
 Phase 0 で利用できるもの:
 
@@ -114,6 +114,8 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 - [スナップショット索引設計（実装済み）](docs/PHASE2_SNAPSHOT_INDEX.md)
 - [再生セッション設計（実装済み）](docs/PHASE2_SESSION_DESIGN.md)
 - [状態投影設計（実装済み）](docs/PHASE2_PROJECTION_DESIGN.md)
+- [ブロック再生設計（第一段実装済み）](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)
+- [ブロック再生 Paper スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)
 - [ストレージ統合](docs/STORAGE_INTEGRATION.md)
 - [Paper スモーク検証](docs/PAPER_SMOKE.md)
 - [Developer API（計画）](docs/API.md)
