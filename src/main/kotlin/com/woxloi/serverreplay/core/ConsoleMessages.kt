@@ -155,6 +155,33 @@ object ConsoleMessages {
     fun replayPlaybackWriteFailed(worldName: String): String =
         "リプレイ専用ワールドへのブロック書き込みに失敗しました: $worldName"
 
+    fun replayPlayerPosesTooMany(count: Int, max: Int): String =
+        "プレイヤー姿勢が上限を超えています（姿勢: $count / 上限: $max）。"
+
+    fun replayPlayerPoseUuidInvalid(name: String): String =
+        "記録されたプレイヤー UUID が不正です: $name"
+
+    fun replayPlayerPoseValueInvalid(name: String): String =
+        "記録されたプレイヤー姿勢の数値が不正です: $name"
+
+    fun replayPlayerPoseCoordinateInvalid(name: String): String =
+        "記録されたプレイヤー座標が範囲外です: $name"
+
+    fun replayPlayerPosePitchInvalid(name: String): String =
+        "記録されたプレイヤー視点角度が範囲外です: $name"
+
+    fun replayPlayerPlaybackFailed(reason: String): String =
+        "リプレイのプレイヤー再生に失敗しました: $reason"
+
+    fun replayPlayerPlaybackApplied(worldName: String, count: Int): String =
+        "リプレイのプレイヤー姿勢を適用しました: $worldName（人数: $count 名）"
+
+    fun replayPlayerPlaybackWrongThread(): String =
+        "リプレイのプレイヤー再生はメインスレッドで実行する必要があります。"
+
+    fun replayPlayerPlaybackTeleportFailed(worldName: String): String =
+        "リプレイ専用ワールドへのプレイヤー移動に失敗しました: $worldName"
+
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 
     fun replayCorruptReason(): String = "記録形式が不正です。"
