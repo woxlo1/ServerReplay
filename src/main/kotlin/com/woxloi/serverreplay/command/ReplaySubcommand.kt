@@ -72,7 +72,9 @@ class ReplaySubcommand(private val service: ReplayOperations?) : Subcommand {
 
     private fun sendUsage(sender: CommandSender, label: String) {
         sender.sendMessage(Messages.helpHeader())
-        sender.sendMessage(Messages.helpLine(label, usage))
+        UsageFormatter.expand(usage).forEach { expanded ->
+            sender.sendMessage(Messages.helpLine(label, expanded))
+        }
         sender.sendMessage(Messages.helpFooter())
     }
 
