@@ -65,7 +65,7 @@ private data class ReplayWorldState(
  *
  * Bukkit スケジューラは [ReplayScheduler] の境界越しに使い、service 自身は
  * コアの決定論的な時間計算だけに依存する。状態変更はメインスレッドで行う。
- * 専用ワールドも [ReplayWorldGateway] 越しにのみ操作する。
+ * 専用ワールドは [ReplayWorldGateway]、ブロック変更は [ReplayPlaybackTarget] 越しにのみ操作する。
  */
 class ReplayService(
     private val scheduler: ReplayScheduler,
@@ -76,6 +76,7 @@ class ReplayService(
     private val sink: ReplayFrameSink = { _, _ -> },
     private val worldGateway: ReplayWorldGateway = NoOpReplayWorldGateway,
     private val notifier: ReplayNotifier = ReplayNotifier.NO_OP,
+    private val playbackTarget: ReplayPlaybackTarget = NoOpReplayPlaybackTarget,
 ) : ReplayOperations {
 
     @Volatile
@@ -206,6 +207,11 @@ class ReplayService(
             return ReplayActionResult.Failure(Messages.replaySeekArgument())
         } catch (e: IllegalStateException) {
             return ReplayActionResult.Failure(Messages.replaySeekFailed())
+        }
+
+        val world = activeWorld?.id
+        if (world != null && !resetAndApplyPlayback(world, active.session.stateAt(nanos))) {
+            return failPlayback()
         }
 
         status = when (active.state) {
@@ -364,7 +370,11 @@ class ReplayService(
             is ReplayLoadOutcome.Success -> {
                 if (worldId != null && !prepareWorld(worldId, initiator)) return
 
-                val newRunner = ReplayRunner(ReplaySession(outcome.timeline), clock, sink)
+                val newRunner = ReplayRunner(
+                    ReplaySession(outcome.timeline),
+                    clock,
+                    sink = { frame, state -> handleFrame(frame, state) },
+                )
                 runner = newRunner
                 fileName = name
                 try {
@@ -441,6 +451,16 @@ class ReplayService(
         activeWorld = null
         var success = true
 
+        when (val reset = playbackTarget.reset(world.id)) {
+            is ReplayPlaybackResult.Success -> logger.info(
+                ConsoleMessages.replayPlaybackReset(world.id.worldName, reset.appliedCount),
+            )
+            is ReplayPlaybackResult.Failure -> {
+                logger.warning(ConsoleMessages.replayPlaybackResetFailed(reset.reason))
+                success = false
+            }
+        }
+
         when (val exited = worldGateway.exit(world.id)) {
             is ReplayWorldResult.Success -> logger.info(ConsoleMessages.replayWorldExited(world.id.worldName))
             is ReplayWorldResult.Failure -> {
@@ -493,7 +513,7 @@ class ReplayService(
                 if (currentGeneration != generation) return@Runnable
                 try {
                     active.tick()
-                    if (active.state == ReplayState.ENDED) {
+                    if (active.state == ReplayState.ENDED && status != ReplayServiceStatus.FAILED) {
                         cancelTickTask()
                         val cleaned = cleanupWorld()
                         status = if (cleaned) ReplayServiceStatus.ENDED else ReplayServiceStatus.FAILED
@@ -517,6 +537,60 @@ class ReplayService(
             logger.warning(reason)
             reason
         }
+    }
+
+    /** フレームを表示する前に、専用ワールドが有効ならブロック変更を適用する。 */
+    private fun handleFrame(frame: ReplayFrame, state: ReplayProjectedState?) {
+        val world = activeWorld?.id
+        if (world != null && !applyPlayback(world, state)) {
+            failPlayback()
+            return
+        }
+        sink(frame, state)
+    }
+
+    /** seek 時は古い適用状態を破棄してから、移動先の状態を適用する。 */
+    private fun resetAndApplyPlayback(world: ReplayWorldId, state: ReplayProjectedState?): Boolean {
+        when (val reset = playbackTarget.reset(world)) {
+            is ReplayPlaybackResult.Success -> Unit
+            is ReplayPlaybackResult.Failure -> {
+                logger.warning(ConsoleMessages.replayPlaybackResetFailed(reset.reason))
+                return false
+            }
+        }
+        return applyPlayback(world, state)
+    }
+
+    /** 投影状態を検証し、専用ワールドへ適用する。失敗時は 1 件も適用しない。 */
+    private fun applyPlayback(world: ReplayWorldId, state: ReplayProjectedState?): Boolean {
+        if (state == null) return true
+
+        val changes = when (val planned = ReplayBlockPlaybackPlanner.plan(state)) {
+            is ReplayBlockPlaybackPlanResult.Success -> planned.changes
+            is ReplayBlockPlaybackPlanResult.Failure -> {
+                logger.warning(ConsoleMessages.replayPlaybackFailed(planned.reason))
+                return false
+            }
+        }
+
+        when (val applied = playbackTarget.apply(world, changes)) {
+            is ReplayPlaybackResult.Success -> return true
+            is ReplayPlaybackResult.Failure -> {
+                logger.warning(ConsoleMessages.replayPlaybackFailed(applied.reason))
+                return false
+            }
+        }
+    }
+
+    /** ブロック再生の失敗を fail closed で処理する。 */
+    private fun failPlayback(): ReplayActionResult {
+        cancelTickTask()
+        val cleaned = cleanupWorld()
+        status = ReplayServiceStatus.FAILED
+        if (cleaned) {
+            notifier.notify(pendingInitiator, Messages.replayPlaybackFailed())
+        }
+        return ReplayActionResult.Failure(Messages.replayPlaybackFailed())
     }
 
     private fun failImmediately(playerMessage: String, consoleReason: String, name: String): ReplayActionResult {

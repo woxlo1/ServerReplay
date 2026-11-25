@@ -125,6 +125,15 @@ object ConsoleMessages {
     fun replayBlockTypeTooLong(max: Int): String =
         "ブロック種別が上限を超えています（上限: $max 文字）。"
 
+    fun replayPlaybackFailed(reason: String): String =
+        "リプレイのブロック再生に失敗しました: $reason"
+
+    fun replayPlaybackReset(worldName: String, count: Int): String =
+        "リプレイのブロック再生状態を破棄しました: $worldName（変更: $count 件）"
+
+    fun replayPlaybackResetFailed(reason: String): String =
+        "リプレイのブロック再生状態の破棄に失敗しました: $reason"
+
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 
     fun replayCorruptReason(): String = "記録形式が不正です。"
