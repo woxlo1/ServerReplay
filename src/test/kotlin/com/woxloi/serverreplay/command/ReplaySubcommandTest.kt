@@ -13,6 +13,7 @@ import java.lang.reflect.Proxy
 import java.util.logging.Logger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** /sr replay の権限、引数、応答を確認する。 */
@@ -25,8 +26,20 @@ class ReplaySubcommandTest {
         subcommand(ops).execute(sender(messages, allPermissions()), "sr", emptyArray(), environment(ops))
 
         assertEquals(Messages.helpHeader(), messages.firstOrNull())
-        assertTrue(messages.any { it.contains("/sr replay <status|start|pause|stop|seek>") })
+        assertEquals(listOf("status", "start", "pause", "stop", "seek").map { "/sr replay $it" }, messages.drop(1).dropLast(1))
+        assertFalse(messages.any { it.contains("<status|") })
         assertEquals(Messages.helpFooter(), messages.lastOrNull())
+    }
+
+    @Test
+    fun `使用方法は渡されたコマンドラベルを使う`() {
+        val messages = mutableListOf<String>()
+        val ops = FakeOperations()
+        subcommand(ops).execute(sender(messages, allPermissions()), "sr-alias", emptyArray(), environment(ops))
+
+        assertTrue(messages.contains("/sr-alias replay status"))
+        assertTrue(messages.contains("/sr-alias replay pause"))
+        assertFalse(messages.any { it.contains("/sr replay") })
     }
 
     @Test
