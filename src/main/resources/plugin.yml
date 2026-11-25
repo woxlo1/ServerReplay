@@ -5,6 +5,7 @@ api-version: '1.21.8'
 prefix: ServerReplay
 author: woxloi
 description: 'Minecraft の記録・再生・デバッグを行うプラグイン（Phase 0 土台）'
+softdepend: [Multiverse-Core]
 commands:
   serverreplay:
     description: 'ServerReplay のコマンド'
