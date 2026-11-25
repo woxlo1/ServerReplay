@@ -7,6 +7,7 @@ import com.woxloi.serverreplay.core.ServerReplayConfig
 import com.woxloi.serverreplay.recording.format.RecordingFormatException
 import java.io.File
 import java.nio.file.Files
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** コマンドから使う再生操作の境界。テストでは fake を注入できる。 */
@@ -14,6 +15,9 @@ interface ReplayOperations {
     fun statusMessage(): String
 
     fun start(requestedFile: String?): ReplayActionResult
+
+    /** 発行者を保持する開始。既定実装は旧 API へ委譲するため、既存 adapter も動く。 */
+    fun start(requestedFile: String?, initiator: ReplayInitiator): ReplayActionResult = start(requestedFile)
 
     fun pause(): ReplayActionResult
 
@@ -50,11 +54,18 @@ private sealed class ReplayLoadOutcome {
     data class Failure(val playerMessage: String, val consoleReason: String) : ReplayLoadOutcome()
 }
 
+/** 現在のセッションが使用中の専用ワールド。 */
+private data class ReplayWorldState(
+    val id: ReplayWorldId,
+    val participants: List<UUID>,
+)
+
 /**
  * ファイル読み込み、再生状態、スケジューラタスクを管理するサーバー側 service。
  *
  * Bukkit スケジューラは [ReplayScheduler] の境界越しに使い、service 自身は
  * コアの決定論的な時間計算だけに依存する。状態変更はメインスレッドで行う。
+ * 専用ワールドも [ReplayWorldGateway] 越しにのみ操作する。
  */
 class ReplayService(
     private val scheduler: ReplayScheduler,
@@ -63,6 +74,8 @@ class ReplayService(
     private val clock: () -> Long,
     private val logger: PluginLogger,
     private val sink: ReplayFrameSink = { _, _ -> },
+    private val worldGateway: ReplayWorldGateway = NoOpReplayWorldGateway,
+    private val notifier: ReplayNotifier = ReplayNotifier.NO_OP,
 ) : ReplayOperations {
 
     @Volatile
@@ -76,6 +89,8 @@ class ReplayService(
     private var loadTask: ReplayTask? = null
     private var completionTask: ReplayTask? = null
     private var tickTask: ReplayTask? = null
+    private var activeWorld: ReplayWorldState? = null
+    private var pendingInitiator: ReplayInitiator = ReplayInitiator.CONSOLE
 
     /** 現在の状態を日本語で返す。 */
     override fun statusMessage(): String = when (status) {
@@ -90,7 +105,15 @@ class ReplayService(
     }
 
     /** 指定ファイルを読み込んで再生する。一時停止中にファイル省略なら再開する。 */
-    override fun start(requestedFile: String?): ReplayActionResult {
+    override fun start(requestedFile: String?): ReplayActionResult =
+        start(requestedFile, ReplayInitiator.CONSOLE)
+
+    /** 指定ファイルを読み込み、発行者がプレイヤーなら専用ワールドへ移動させる。 */
+    override fun start(requestedFile: String?, initiator: ReplayInitiator): ReplayActionResult {
+        if (activeWorld != null) {
+            return ReplayActionResult.Failure(Messages.replayWorldCleanupFailed())
+        }
+
         val config = enabledConfig() ?: return ReplayActionResult.Failure(Messages.replayDisabled())
         if (status == ReplayServiceStatus.LOADING) {
             return ReplayActionResult.Failure(Messages.replayLoadingInProgress())
@@ -106,7 +129,29 @@ class ReplayService(
         if (name == null) {
             return ReplayActionResult.Failure(Messages.replayNoDefaultFile())
         }
-        return beginLoad(name, config)
+
+        val worldId = when (config.replayWorldEnabled) {
+            false -> null
+            true -> {
+                if (!worldGateway.isAvailable()) {
+                    return failImmediately(
+                        Messages.replayWorldUnavailable(),
+                        ConsoleMessages.replayWorldUnavailable(),
+                        name,
+                    )
+                }
+                when (val idResult = ReplayWorldId.fromFileName(name)) {
+                    is ReplayWorldIdResult.Success -> idResult.id
+                    is ReplayWorldIdResult.Failure -> return failImmediately(
+                        Messages.replayInvalidArgument(idResult.reason),
+                        ConsoleMessages.replayPathReason(idResult.reason),
+                        name,
+                    )
+                }
+            }
+        }
+
+        return beginLoad(name, config, initiator, worldId)
     }
 
     /** 再生中なら一時停止し、経過時刻を保持する。 */
@@ -130,9 +175,12 @@ class ReplayService(
         return resume(config)
     }
 
-    /** タスクを先にキャンセルし、再生状態を初期化する。 */
+    /** 専用ワールドを掃除してから、タスクと再生状態を初期化する。 */
     override fun stop(): ReplayActionResult {
-        stopInternal()
+        val cleaned = stopInternal()
+        if (!cleaned) {
+            return ReplayActionResult.Failure(Messages.replayWorldCleanupFailed())
+        }
         logger.info(ConsoleMessages.replayStopped())
         return ReplayActionResult.Success(Messages.replayStopped())
     }
@@ -167,7 +215,10 @@ class ReplayService(
             ReplayState.ENDED -> ReplayServiceStatus.ENDED
         }
         if (status == ReplayServiceStatus.PLAYING && tickTask == null) {
-            scheduleTick(active, config)
+            val failure = scheduleTick(active, config)
+            if (failure != null) {
+                return ReplayActionResult.Failure(Messages.replayFailed(failure))
+            }
         }
         logger.info(ConsoleMessages.replaySeeked(millis))
         return ReplayActionResult.Success(Messages.replaySeeked(millis))
@@ -177,27 +228,35 @@ class ReplayService(
     fun applyConfiguration() {
         cancelTasks()
         generation++
+        val cleaned = cleanupWorld()
         runner = null
         fileName = null
-        status = if (enabledConfig() != null) ReplayServiceStatus.IDLE else ReplayServiceStatus.DISABLED
+        pendingInitiator = ReplayInitiator.CONSOLE
+        status = when {
+            !cleaned -> ReplayServiceStatus.FAILED
+            enabledConfig() != null -> ReplayServiceStatus.IDLE
+            else -> ReplayServiceStatus.DISABLED
+        }
     }
 
     /** 設定再読み込み後に状態を破棄する。有効設定なら未再生状態へ戻る。 */
     override fun onConfigReloaded() {
-        val hadState = runner != null || status != ReplayServiceStatus.DISABLED
+        val hadState = runner != null || activeWorld != null || status != ReplayServiceStatus.DISABLED
         applyConfiguration()
         if (hadState) {
             logger.info(ConsoleMessages.replayReloadStopped())
         }
     }
 
-    /** プラグイン停止時にコールバックを残さず状態を破棄する。 */
+    /** プラグイン停止時にコールバックと専用ワールドを残さず状態を破棄する。 */
     fun shutdown() {
         cancelTasks()
         generation++
+        val cleaned = cleanupWorld()
         runner = null
         fileName = null
-        status = ReplayServiceStatus.DISABLED
+        pendingInitiator = ReplayInitiator.CONSOLE
+        status = if (cleaned) ReplayServiceStatus.DISABLED else ReplayServiceStatus.FAILED
     }
 
     private fun enabled(): Boolean = configProvider()?.replayEnabled == true
@@ -207,12 +266,18 @@ class ReplayService(
         return if (config?.replayEnabled == true) config else null
     }
 
-    private fun beginLoad(name: String, config: ServerReplayConfig): ReplayActionResult {
+    private fun beginLoad(
+        name: String,
+        config: ServerReplayConfig,
+        initiator: ReplayInitiator,
+        worldId: ReplayWorldId?,
+    ): ReplayActionResult {
         cancelTasks()
         generation++
         val currentGeneration = generation
         runner = null
         fileName = name
+        pendingInitiator = initiator
         status = ReplayServiceStatus.LOADING
 
         when (val resolved = ReplayPaths.resolve(recordsDirectory.toPath(), name)) {
@@ -247,7 +312,7 @@ class ReplayService(
                         val outcome = readTimeline(resolved.path.toFile())
                         try {
                             completionTask = scheduler.runOnMain(Runnable {
-                                applyLoad(outcome, config, name, currentGeneration)
+                                applyLoad(outcome, config, name, currentGeneration, initiator, worldId)
                             })
                         } catch (e: Exception) {
                             if (currentGeneration == generation) {
@@ -277,7 +342,14 @@ class ReplayService(
         ReplayLoadOutcome.Failure(Messages.replayReadFailed(), ConsoleMessages.replayReadReason())
     }
 
-    private fun applyLoad(outcome: ReplayLoadOutcome, config: ServerReplayConfig, name: String, loadGeneration: Int) {
+    private fun applyLoad(
+        outcome: ReplayLoadOutcome,
+        config: ServerReplayConfig,
+        name: String,
+        loadGeneration: Int,
+        initiator: ReplayInitiator,
+        worldId: ReplayWorldId?,
+    ) {
         completionTask = null
         if (loadGeneration != generation) return
 
@@ -285,26 +357,111 @@ class ReplayService(
             is ReplayLoadOutcome.Failure -> {
                 status = ReplayServiceStatus.FAILED
                 fileName = null
+                        pendingInitiator = ReplayInitiator.CONSOLE
                 logger.warning(ConsoleMessages.replayLoadFailed(name, outcome.consoleReason))
             }
 
             is ReplayLoadOutcome.Success -> {
+                if (worldId != null && !prepareWorld(worldId, initiator)) return
+
                 val newRunner = ReplayRunner(ReplaySession(outcome.timeline), clock, sink)
                 runner = newRunner
                 fileName = name
                 try {
                     newRunner.start()
                 } catch (e: IllegalStateException) {
+                    cleanupWorld()
                     status = ReplayServiceStatus.FAILED
                     logger.warning(ConsoleMessages.replayFailed(e.message ?: ConsoleMessages.replayReadReason()))
                     return
                 }
                 status = ReplayServiceStatus.PLAYING
-                scheduleTick(newRunner, config)
+                val scheduleFailure = scheduleTick(newRunner, config)
+                if (scheduleFailure != null) {
+                    if (worldId != null) {
+                        notifier.notify(initiator, Messages.replayFailed(scheduleFailure))
+                    }
+                    return
+                }
                 logger.info(ConsoleMessages.replayLoaded(name, outcome.timeline.eventCount))
-                logger.info(ConsoleMessages.replayStarted(name, config.replayTickIntervalTicks))
+                if (worldId == null) {
+                    logger.info(ConsoleMessages.replayStarted(name, config.replayTickIntervalTicks))
+                } else {
+                    notifier.notify(initiator, Messages.replayStartedInWorld(name, worldId.worldName))
+                }
             }
         }
+    }
+
+    /** 読み込み成功後に専用ワールドを作成し、発行者を移動させる。 */
+    private fun prepareWorld(id: ReplayWorldId, initiator: ReplayInitiator): Boolean {
+        logger.info(ConsoleMessages.replayWorldCreating(id.worldName))
+        when (val created = worldGateway.create(id)) {
+            is ReplayWorldResult.Success -> Unit
+            is ReplayWorldResult.Failure -> {
+                // 作成失敗時に delete を呼ぶと、既に存在していた他人のワールドを削除する危険がある。
+                logger.warning(ConsoleMessages.replayWorldCreateFailed(id.worldName, created.reason))
+                notifier.notify(initiator, Messages.replayWorldCreationFailed())
+                status = ReplayServiceStatus.FAILED
+                fileName = null
+                        pendingInitiator = ReplayInitiator.CONSOLE
+                return false
+            }
+        }
+        logger.info(ConsoleMessages.replayWorldCreated(id.worldName))
+
+        val participants = initiator.playerId?.let(::listOf) ?: emptyList()
+        when (val entered = worldGateway.enter(id, participants)) {
+            is ReplayWorldResult.Success -> Unit
+            is ReplayWorldResult.Failure -> {
+                logger.warning(ConsoleMessages.replayWorldEnterFailed(id.worldName, entered.reason))
+                notifier.notify(initiator, Messages.replayWorldEnterFailed())
+                when (val deleted = worldGateway.delete(id)) {
+                    is ReplayWorldResult.Success -> Unit
+                    is ReplayWorldResult.Failure -> {
+                        logger.warning(ConsoleMessages.replayWorldDeleteFailed(id.worldName, deleted.reason))
+                        notifier.notify(initiator, Messages.replayWorldCleanupFailed())
+                    }
+                }
+                status = ReplayServiceStatus.FAILED
+                fileName = null
+                        pendingInitiator = ReplayInitiator.CONSOLE
+                return false
+            }
+        }
+
+        activeWorld = ReplayWorldState(id, participants)
+        logger.info(ConsoleMessages.replayWorldEntered(id.worldName, participants.size))
+        return true
+    }
+
+    /** 現在の専用ワールドから退出し、削除する。失敗しても次の掃除は続行する。 */
+    private fun cleanupWorld(): Boolean {
+        val world = activeWorld ?: return true
+        activeWorld = null
+        var success = true
+
+        when (val exited = worldGateway.exit(world.id)) {
+            is ReplayWorldResult.Success -> logger.info(ConsoleMessages.replayWorldExited(world.id.worldName))
+            is ReplayWorldResult.Failure -> {
+                logger.warning(ConsoleMessages.replayWorldExitFailed(world.id.worldName, exited.reason))
+                success = false
+            }
+        }
+
+        when (val deleted = worldGateway.delete(world.id)) {
+            is ReplayWorldResult.Success -> logger.info(ConsoleMessages.replayWorldDeleted(world.id.worldName))
+            is ReplayWorldResult.Failure -> {
+                logger.warning(ConsoleMessages.replayWorldDeleteFailed(world.id.worldName, deleted.reason))
+                success = false
+            }
+        }
+
+        if (!success) {
+            notifier.notify(pendingInitiator, Messages.replayWorldCleanupFailed())
+            status = ReplayServiceStatus.FAILED
+        }
+        return success
     }
 
     private fun resume(config: ServerReplayConfig): ReplayActionResult {
@@ -319,39 +476,53 @@ class ReplayService(
             return ReplayActionResult.Failure(Messages.replayResumeFailed())
         }
         status = ReplayServiceStatus.PLAYING
-        scheduleTick(active, config)
+        val scheduleFailure = scheduleTick(active, config)
+        if (scheduleFailure != null) {
+            notifier.notify(pendingInitiator, Messages.replayFailed(scheduleFailure))
+            return ReplayActionResult.Failure(Messages.replayFailed(scheduleFailure))
+        }
         logger.info(ConsoleMessages.replayResumed())
         return ReplayActionResult.Success(Messages.replayResumed())
     }
 
-    private fun scheduleTick(active: ReplayRunner, config: ServerReplayConfig) {
+    /** タスク登録に成功すれば null、失敗すれば日本語の理由を返す。 */
+    private fun scheduleTick(active: ReplayRunner, config: ServerReplayConfig): String? {
         val currentGeneration = generation
-        try {
+        return try {
             tickTask = scheduler.runRepeatingOnMain(Runnable {
                 if (currentGeneration != generation) return@Runnable
                 try {
                     active.tick()
                     if (active.state == ReplayState.ENDED) {
                         cancelTickTask()
-                        status = ReplayServiceStatus.ENDED
+                        val cleaned = cleanupWorld()
+                        status = if (cleaned) ReplayServiceStatus.ENDED else ReplayServiceStatus.FAILED
                         logger.info(ConsoleMessages.replayTaskStopped())
                     }
                 } catch (e: Exception) {
                     cancelTickTask()
+                    cleanupWorld()
                     status = ReplayServiceStatus.FAILED
                     logger.warning(ConsoleMessages.replayFailed(e.message ?: ConsoleMessages.replayReadReason()))
                 }
             }, config.replayTickIntervalTicks.toLong())
             logger.info(ConsoleMessages.replayTaskStarted(config.replayTickIntervalTicks))
+            null
         } catch (e: Exception) {
+            val reason = ConsoleMessages.replayTaskStartFailed(
+                e.message ?: ConsoleMessages.replayReadReason(),
+            )
+            cleanupWorld()
             status = ReplayServiceStatus.FAILED
-            logger.warning(ConsoleMessages.replayFailed(e.message ?: ConsoleMessages.replayReadReason()))
+            logger.warning(reason)
+            reason
         }
     }
 
     private fun failImmediately(playerMessage: String, consoleReason: String, name: String): ReplayActionResult {
         status = ReplayServiceStatus.FAILED
         fileName = null
+        pendingInitiator = ReplayInitiator.CONSOLE
         logger.warning(ConsoleMessages.replayLoadFailed(name, consoleReason))
         return ReplayActionResult.Failure(playerMessage)
     }
@@ -369,12 +540,19 @@ class ReplayService(
         completionTask = null
     }
 
-    private fun stopInternal() {
+    private fun stopInternal(): Boolean {
         cancelTasks()
         generation++
+        val cleaned = cleanupWorld()
         runner = null
         fileName = null
-        status = if (enabled()) ReplayServiceStatus.IDLE else ReplayServiceStatus.DISABLED
+        pendingInitiator = ReplayInitiator.CONSOLE
+        status = when {
+            !cleaned -> ReplayServiceStatus.FAILED
+            enabled() -> ReplayServiceStatus.IDLE
+            else -> ReplayServiceStatus.DISABLED
+        }
+        return cleaned
     }
 
     private fun elapsedMillis(): Long =

@@ -97,6 +97,8 @@ object ConsoleMessages {
     fun replayTaskStarted(intervalTicks: Int): String =
         "リプレイ更新タスクを開始しました（間隔: $intervalTicks tick）。"
 
+    fun replayTaskStartFailed(reason: String): String = "リプレイ更新タスクの開始に失敗しました: $reason"
+
     fun replayTaskStopped(): String = "リプレイ更新タスクを停止しました。"
 
     fun replayNoDefaultFile(): String = "既定のリプレイファイルが設定されていません。"

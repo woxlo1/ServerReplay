@@ -6,8 +6,9 @@
 リプレイ終了時にそのワールドを削除する契約を定義する。ワールド作成・削除は
 Multiverse-Core の公開 API を任意依存（`softdepend`）として使う。
 
-この文書は設計記録である。記載時点では専用ワールドの実装、Paper 上での
-Multiverse-Core 検証、ブロック／エンティティの実再生は完了していない。
+この文書は設計記録である。Multiverse-Core adapter とリプレイ service の
+ライフサイクル境界はサーバー不要テストで検証済みだが、Bukkit 側の注入、
+Paper 上での Multiverse-Core 検証、ブロック／エンティティの実再生は完了していない。
 
 ## 依存先の確認 evidence
 
