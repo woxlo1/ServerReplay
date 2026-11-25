@@ -8,6 +8,7 @@ import com.woxloi.serverreplay.core.ModuleManager
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.recording.RecordingModule
 import com.woxloi.serverreplay.replay.BukkitReplayNotifier
+import com.woxloi.serverreplay.replay.BukkitReplayPlaybackTarget
 import com.woxloi.serverreplay.replay.BukkitReplayScheduler
 import com.woxloi.serverreplay.replay.MultiverseReplayWorldGateway
 import com.woxloi.serverreplay.replay.ReplayModule
@@ -20,8 +21,9 @@ import java.util.concurrent.TimeUnit
  * ServerReplay のエントリーポイント。
  *
  * ライフサイクル・モジュール・設定・コマンドに加え、設定で有効な場合は
- * 記録セッションとリプレイ service を接続する。Phase 2 の再生は状態表示に限定し、
- * ワールドやエンティティを変更しない。
+ * 記録セッションとリプレイ service を接続する。専用ワールドが有効な場合は
+ * 記録されたブロック変更だけをその専用ワールドへ適用する。
+ * 元ワールド、プレイヤー、エンティティは変更しない。
  */
 class ServerReplay : JavaPlugin() {
 
@@ -42,6 +44,7 @@ class ServerReplay : JavaPlugin() {
             logger = logger,
             worldGateway = MultiverseReplayWorldGateway(this, server.pluginManager),
             notifier = BukkitReplayNotifier(this),
+            playbackTarget = BukkitReplayPlaybackTarget(this),
             sink = { frame, state ->
                 // 毎 tick ではなく、1 秒以上進んだときだけデバッグログを出す。
                 if (lastLoggedNanos < 0L || frame.elapsedNanos - lastLoggedNanos >= ONE_SECOND_NANOS) {
