@@ -61,15 +61,17 @@
 - `ReplayScheduler` / `BukkitReplayScheduler`：スケジューラの境界と Bukkit 実装。
 - `ReplayModule`：モジュールライフサイクルへの接続。`replay.enabled: false` ではタスクを登録しない。
 - `/sr replay <status|start|pause|stop|seek>`：`serverreplay.status` / `serverreplay.replay` の権限チェック付き。
-- service 8 件とコマンド 6 件のサーバー不要テスト（合計 141 件）。実 Paper サーバーでは未検証。
+- service 8 件とコマンド 6 件のサーバー不要テスト（当時合計 141 件）。PR #26 の回帰テスト追加後は合計 143 件。
+- Paper 1.21.8 build 60 によるリプレイコマンドのスモーク記録（初期 status、start、pause、seek、再開、stop、不正パス拒否、ワールド非改変）。
 
 ### Fixed
 
 - 成果物に Kotlin runtime が同梱されておらず、実サーバーで `NoClassDefFoundError` が発生していた問題。
 - `ConfigManager` が `recording.storage-enabled` をパーサーへ渡しておらず、保存が常に無効になっていた問題。
 - 引数なしで `/serverreplay` を実行した際に `copyOfRange` の範囲外エラーでクラッシュする問題。
+- `replay.enabled: true` でも起動直後の `/sr replay status` が「無効」を返していた問題。モジュール初期化時に設定を状態へ反映する。
 
 ### Not implemented
 
 - Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証。
-- Paper スモークによる再生コマンドの検証、ワールド再構築、実プレイヤー / エンティティ / ブロックの実再生、デバッガー、解析、Developer API、マルチサーバー対応。
+- ワールド再構築、実プレイヤー / エンティティ / ブロックの実再生、デバッガー、解析、Developer API、マルチサーバー対応。Paper スモークは status/log 限定であり、一般提供を意味しない。

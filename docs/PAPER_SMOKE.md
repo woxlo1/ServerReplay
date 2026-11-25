@@ -1,12 +1,14 @@
 # Paper スモーク検証
 
-## リプレイ再生の検証状況（2026-11-24）
+## リプレイ再生の検証状況（2026-11-25）
 
-以下のスモークは記録、保存、既存コマンド、権限のみを対象としています。
-Bukkit 側の再生 service / モジュール / `/sr replay` は実装済みでサーバー不要テストは通過していますが、
-`replay.enabled: true` での Paper 起動、権限付き `/sr replay` の実実行、
-停止時のタスク解除はまだ確認していません。Paper 検証が完了するまで、
-リプレイ再生が利用可能であるとは主張しません。
+2026-11-25 の再スモークで、`replay.enabled: true` の Paper 1.21.8 build 60 上において
+権限付き `/sr replay` の `status` / `start` / `pause` / `seek` / 再開 / `stop`、
+不正パス拒否、停止後のタスク解除、ワールド非改変を確認しました。
+初回 `status` が「無効」を返す不具合は PR #26 で修正し、修正後の JAR で再確認しています。
+
+ただし、これはstatus/log のみの Phase 2 スモークです。プレイヤー、エンティティ、
+ブロックの実再生、ワールド再構築、サポートティア、一般提供は主張しません。
 
 ## 2026-11-24 の検出結果
 
@@ -125,12 +127,44 @@ COMMAND=serverreplay reload
 MESSAGE=[ServerReplay] このコマンドを実行する権限がありません。
 ```
 
+## リプレイ再生コマンドの検証（2026-11-25）
+
+PR #26 の修正を含む JAR（SHA-256 `1825e02d45be3994a0763351673994c7e8646e7def05093f210989f7ad94c686`）を
+`plugins/` へ配置し、`recording.enabled: false` / `replay.enabled: true` /
+`replay.tick-interval-ticks: 1` / `replay.max-file-size-mib: 64` で起動しました。
+`plugins/ServerReplay/records/server.srr`（7,799 バイト）を再生対象としています。
+
+| 項目 | 結果 |
+|---|---|
+| サーバー起動・停止 | コンソール・ボットの両スモークで `SERVER_READY` と `SERVER_EXITED code=0` |
+| プラグイン有効化 | `Enabling ServerReplay v0.1.0-SNAPSHOT`、有効化エラーなし |
+| 初期 `status` | `[ServerReplay] リプレイ: 未再生 / 経過: 0ms / ファイル: なし` |
+| `start server.srr` | `[ServerReplay] リプレイを読み込んでいます: server.srr` |
+| 再生中 `status` | `[ServerReplay] リプレイ: 再生中 / 経過: 1792ms / ファイル: server.srr` |
+| `pause` / 一時停止 `status` | `[ServerReplay] リプレイを一時停止しました。` / `一時停止 / 経過: 3802ms` |
+| `seek 1000` / 引数なし `start` | `[ServerReplay] リプレイを 1000ms へ移動しました。` / `リプレイを再開しました。` |
+| 再開後 `status` | `[ServerReplay] リプレイ: 再生中 / 経過: 3012ms / ファイル: server.srr` |
+| `stop` / 停止後 `status` | `[ServerReplay] リプレイを停止しました。` / `未再生 / 経過: 0ms / ファイル: なし` |
+| 停止後の不正パス | `[ServerReplay] リプレイファイルを指定できません: ファイル名は英数字、'-'、'_' と '.srr' のみ使用できます。` |
+| ワールド非改変 | `BASELINE_DIRT` と `REPLAY_BOT_WORLD_UNCHANGED` を確認 |
+| エラー | サーバーログに `ERROR` / `Exception` なし。標準エラーは Paper の更新警告 2 行のみ |
+
+修正前のスモークでは初期 `status` が `[ServerReplay] リプレイ再生は無効です。` を返し、
+再生中の `start ../evil.srr` は「すでに再生中」でパス検証まで到達していませんでした。
+PR #26 で初期状態を設定から反映し、ボットのコマンド順を停止後に変更して再検証しました。
+
+プレイヤー向け日本語は Windows コンソールの文字化けを避けるため、
+MCProtocolLib ボットが `ClientboundSystemChatPacket` を平文へ変換し、
+`replay-components.log` へ UTF-8 で書き出して確認しています。
+
 ## 実行環境
 
 - Paper 1.21.8 build 60（安定版、SHA-256 は上記）
 - Java 21（Eclipse Adoptium 21.0.11）
 - Windows 11
-- サーバー設定: `online-mode=false`、`recording.enabled=true`、`recording.storage-enabled=true`、`snapshot-interval-ticks=20`
+- サーバー設定: `online-mode=false`。記録スモークは `recording.enabled=true` /
+  `recording.storage-enabled=true` / `snapshot-interval-ticks=20`、リプレイスモークは
+  `recording.enabled=false` / `replay.enabled=true` / `replay.tick-interval-ticks=1`。
 - サーバーデータは `C:\Users\satos\AppData\Local\Temp\opencode\sr-paper-smoke` に置き、リポジトリへはコミットしていない。
 - 一時ボットは `C:\Users\satos\AppData\Local\Temp\opencode\sr-bot` に置き、MCProtocolLib `1.21.7-1` を使用した。
 - 権限スモークの受信メッセージは `permission-components.log` に UTF-8 で書き出した。Windows コンソールの
@@ -159,6 +193,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File run-player-smoke.ps1
 # 非 op プレイヤーの権限拒否（一時スクリプトと一時ボット）
 powershell -NoProfile -ExecutionPolicy Bypass -File run-permission-smoke.ps1
 
+# リプレイ再生コマンド（コンソール / op ボット、一時スクリプト）
+powershell -NoProfile -ExecutionPolicy Bypass -File run-replay-smoke.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File run-replay-bot-smoke.ps1
+
 # 保存ファイルの読み戻し
 javac -cp ServerReplay-0.1.0-SNAPSHOT.jar -d . VerifySrr.java
 java -cp 'ServerReplay-0.1.0-SNAPSHOT.jar;.' VerifySrr plugins\ServerReplay\records\server.srr
@@ -175,4 +213,6 @@ java -cp 'ServerReplay-0.1.0-SNAPSHOT.jar;.' VerifyEvents plugins\ServerReplay\r
 掘削後にブロック状態と記録ファイルを確認して `stop` を送ります。
 `run-permission-smoke.ps1` は、非 op のボットに 3 つのコマンドを送り、
 サーバー側の発行ログとボット側の受信メッセージを確認して `stop` を送ります。
+`run-replay-smoke.ps1` はコンソールからリプレイコマンドを順に送り、
+`run-replay-bot-smoke.ps1` は op ボットから同じ操作を送って日本語メッセージを UTF-8 で記録します。
 いずれもリポジトリには含めません。
