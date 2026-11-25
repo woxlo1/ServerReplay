@@ -574,7 +574,12 @@ class ReplayService(
         }
 
         when (val applied = playbackTarget.apply(world, changes)) {
-            is ReplayPlaybackResult.Success -> return true
+            is ReplayPlaybackResult.Success -> {
+                logger.info(
+                    ConsoleMessages.replayPlaybackApplied(world.worldName, applied.appliedCount),
+                )
+                return true
+            }
             is ReplayPlaybackResult.Failure -> {
                 logger.warning(ConsoleMessages.replayPlaybackFailed(applied.reason))
                 return false
