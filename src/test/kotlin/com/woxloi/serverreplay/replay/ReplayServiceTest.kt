@@ -6,9 +6,11 @@ import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.format.RecordingFileWriter
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.UUID
 import java.util.logging.Logger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** ReplayService の読み込み、状態遷移、タスクキャンセルを確認する。 */
@@ -207,6 +209,237 @@ class ReplayServiceTest {
         assertEquals(0, scheduler.activeRepeatingCount())
     }
 
+    @Test
+    fun `ワールド無効なら gateway を呼ばずに再生する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        writeReplay("server.srr")
+        val service = newService(scheduler, config(), clock = { now }, gateway = gateway)
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        assertTrue(service.statusMessage().contains("再生中"))
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test
+    fun `読み込み成功後に専用ワールドを作成し参加者を移動する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        val notifier = RecordingNotifier()
+        writeReplay("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            gateway = gateway,
+            notifier = notifier,
+        )
+        val playerId = UUID.randomUUID()
+
+        assertTrue(startAndLoad(scheduler, service, ReplayInitiator(playerId)) is ReplayActionResult.Success)
+
+        assertTrue(service.statusMessage().contains("再生中"))
+        assertEquals(listOf("isAvailable", "create:replay_server_world", "enter:1"), gateway.calls)
+        assertEquals(listOf(playerId), gateway.enteredParticipants)
+        assertTrue(notifier.messages.any { it.contains("replay_server_world") })
+    }
+
+    @Test
+    fun `Multiverse が利用できなければ開始を失敗閉じする`() {
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway(available = false)
+        val service = newService(scheduler, config(worldEnabled = true), gateway = gateway)
+
+        val result = service.start("server.srr", ReplayInitiator(UUID.randomUUID()))
+
+        assertTrue(result is ReplayActionResult.Failure)
+        assertTrue(result.message.contains("利用できません"))
+        assertEquals(0, scheduler.asyncTasks.size)
+        assertEquals(listOf("isAvailable"), gateway.calls)
+    }
+
+    @Test
+    fun `ワールド作成失敗時は再生を開始しない`() {
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway(createResult = ReplayWorldResult.Failure("作成拒否"))
+        val notifier = RecordingNotifier()
+        writeReplay("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            gateway = gateway,
+            notifier = notifier,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertEquals(0, scheduler.activeRepeatingCount())
+        assertEquals(listOf("isAvailable", "create:replay_server_world"), gateway.calls)
+        assertTrue(notifier.messages.any { it.contains("作成できませんでした") })
+    }
+
+    @Test
+    fun `参加者の移動に失敗したらワールドを削除して再生を開始しない`() {
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway(enterResult = ReplayWorldResult.Failure("移動拒否"))
+        val notifier = RecordingNotifier()
+        writeReplay("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            gateway = gateway,
+            notifier = notifier,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertEquals(0, scheduler.activeRepeatingCount())
+        assertEquals(listOf("isAvailable", "create:replay_server_world", "enter:1", "delete"), gateway.calls)
+        assertTrue(notifier.messages.any { it.contains("移動できませんでした") })
+    }
+
+    @Test
+    fun `停止時は参加者を元へ戻してワールドを削除する`() {
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        writeReplay("server.srr")
+        val service = newService(scheduler, config(worldEnabled = true), gateway = gateway)
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        val stopped = service.stop()
+
+        assertTrue(stopped is ReplayActionResult.Success)
+        assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
+        assertEquals(0, scheduler.activeRepeatingCount())
+        assertTrue(service.statusMessage().contains("未再生"))
+    }
+
+    @Test
+    fun `削除失敗時は成功を返さず失敗状態にする`() {
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway(deleteResult = ReplayWorldResult.Failure("削除拒否"))
+        val notifier = RecordingNotifier()
+        writeReplay("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            gateway = gateway,
+            notifier = notifier,
+        )
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        val stopped = service.stop()
+
+        assertTrue(stopped is ReplayActionResult.Failure)
+        assertTrue(stopped.message.contains("削除できませんでした"))
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertTrue(notifier.messages.any { it.contains("削除できませんでした") })
+    }
+
+    @Test
+    fun `設定再読み込みとプラグイン停止でもワールドを削除する`() {
+        val reloadScheduler = FakeScheduler()
+        val reloadGateway = FakeWorldGateway()
+        writeReplay("server.srr")
+        val reloadService = newService(reloadScheduler, config(worldEnabled = true), gateway = reloadGateway)
+        startAndLoad(reloadScheduler, reloadService, ReplayInitiator(UUID.randomUUID()))
+
+        reloadService.onConfigReloaded()
+
+        assertEquals(listOf("exit", "delete"), reloadGateway.calls.takeLast(2))
+        assertTrue(reloadService.statusMessage().contains("未再生"))
+
+        val shutdownScheduler = FakeScheduler()
+        val shutdownGateway = FakeWorldGateway()
+        val shutdownService = newService(shutdownScheduler, config(worldEnabled = true), gateway = shutdownGateway)
+        startAndLoad(shutdownScheduler, shutdownService, ReplayInitiator(UUID.randomUUID()))
+
+        shutdownService.shutdown()
+
+        assertEquals(listOf("exit", "delete"), shutdownGateway.calls.takeLast(2))
+        assertTrue(shutdownService.statusMessage().contains("無効"))
+    }
+
+    @Test
+    fun `再生の自然終了でワールドを削除する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        writeReplay("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            gateway = gateway,
+        )
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        now = 200L
+        scheduler.runRepeatingOnce()
+
+        assertTrue(service.statusMessage().contains("終了"))
+        assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
+    }
+
+    @Test
+    fun `再生中の致命的エラーでワールドを削除する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        writeReplay("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            gateway = gateway,
+            sink = { _, _ -> throw IllegalStateException("描画失敗") },
+        )
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        now = 120L
+        scheduler.runRepeatingOnce()
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
+    }
+
+    @Test
+    fun `更新タスク開始失敗時は成功通知を出さずワールドを削除する`() {
+        val scheduler = FakeScheduler().apply { failRepeating = true }
+        val gateway = FakeWorldGateway()
+        val notifier = RecordingNotifier()
+        writeReplay("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            gateway = gateway,
+            notifier = notifier,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertFalse(notifier.messages.any { it.contains("replay_server_world") })
+        assertTrue(notifier.messages.any { it.contains("開始に失敗しました") })
+        assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
+    }
+
+    private fun startAndLoad(
+        scheduler: FakeScheduler,
+        service: ReplayService,
+        initiator: ReplayInitiator = ReplayInitiator.CONSOLE,
+    ): ReplayActionResult {
+        val result = service.start("server.srr", initiator)
+        scheduler.runPendingAsync()
+        scheduler.runPendingMain()
+        return result
+    }
+
     private fun records(): File = File(tempDir, "records").apply { mkdirs() }
 
     private fun writeReplay(name: String) {
@@ -225,6 +458,8 @@ class ReplayServiceTest {
         config: ServerReplayConfig,
         clock: () -> Long = { 100L },
         sink: ReplayFrameSink = { _, _ -> },
+        gateway: ReplayWorldGateway = FakeWorldGateway(),
+        notifier: ReplayNotifier = ReplayNotifier.NO_OP,
     ): ReplayService = ReplayService(
         scheduler = scheduler,
         configProvider = { config },
@@ -232,6 +467,8 @@ class ReplayServiceTest {
         clock = clock,
         logger = testLogger(),
         sink = sink,
+        worldGateway = gateway,
+        notifier = notifier,
     )
 
     private fun config(
@@ -239,6 +476,7 @@ class ReplayServiceTest {
         intervalTicks: Int = 1,
         maxFileSizeMib: Int = 64,
         defaultFile: String? = null,
+        worldEnabled: Boolean = false,
     ): ServerReplayConfig = ServerReplayConfig(
         debug = false,
         recordingEnabled = false,
@@ -249,20 +487,23 @@ class ReplayServiceTest {
         replayTickIntervalTicks = intervalTicks,
         replayDefaultFile = defaultFile,
         replayMaxFileSizeMib = maxFileSizeMib,
-        replayWorldEnabled = false,
+        replayWorldEnabled = worldEnabled,
     )
 
     private class FakeScheduler : ReplayScheduler {
         val asyncTasks = mutableListOf<FakeTask>()
         val mainTasks = mutableListOf<FakeTask>()
         val repeatingTasks = mutableListOf<FakeTask>()
+        var failRepeating = false
 
         override fun runAsync(runnable: Runnable): ReplayTask = FakeTask(runnable).also { asyncTasks += it }
 
         override fun runOnMain(runnable: Runnable): ReplayTask = FakeTask(runnable).also { mainTasks += it }
 
-        override fun runRepeatingOnMain(runnable: Runnable, intervalTicks: Long): ReplayTask =
-            FakeTask(runnable).also { repeatingTasks += it }
+        override fun runRepeatingOnMain(runnable: Runnable, intervalTicks: Long): ReplayTask {
+            if (failRepeating) throw IllegalStateException("タスク登録拒否")
+            return FakeTask(runnable).also { repeatingTasks += it }
+        }
 
         fun runPendingAsync() = drain(asyncTasks)
 
@@ -291,6 +532,52 @@ class ReplayServiceTest {
 
         fun run() {
             if (!cancelled) runnable.run()
+        }
+    }
+
+    private class FakeWorldGateway(
+        private val available: Boolean = true,
+        private val createResult: ReplayWorldResult = ReplayWorldResult.Success,
+        private val enterResult: ReplayWorldResult = ReplayWorldResult.Success,
+        private val exitResult: ReplayWorldResult = ReplayWorldResult.Success,
+        private val deleteResult: ReplayWorldResult = ReplayWorldResult.Success,
+    ) : ReplayWorldGateway {
+        val calls = mutableListOf<String>()
+        var enteredParticipants: List<UUID> = emptyList()
+            private set
+
+        override fun isAvailable(): Boolean {
+            calls += "isAvailable"
+            return available
+        }
+
+        override fun create(id: ReplayWorldId): ReplayWorldResult {
+            calls += "create:${id.worldName}"
+            return createResult
+        }
+
+        override fun enter(id: ReplayWorldId, participants: List<UUID>): ReplayWorldResult {
+            calls += "enter:${participants.size}"
+            enteredParticipants = participants
+            return enterResult
+        }
+
+        override fun exit(id: ReplayWorldId): ReplayWorldResult {
+            calls += "exit"
+            return exitResult
+        }
+
+        override fun delete(id: ReplayWorldId): ReplayWorldResult {
+            calls += "delete"
+            return deleteResult
+        }
+    }
+
+    private class RecordingNotifier : ReplayNotifier {
+        val messages = mutableListOf<String>()
+
+        override fun notify(initiator: ReplayInitiator, message: String) {
+            messages += message
         }
     }
 }

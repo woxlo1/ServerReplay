@@ -60,6 +60,7 @@ class MessagesTest {
             ConsoleMessages.replayStopped(),
             ConsoleMessages.replaySeeked(200L),
             ConsoleMessages.replayTaskStarted(2),
+            ConsoleMessages.replayTaskStartFailed("理由"),
             ConsoleMessages.replayTaskStopped(),
             ConsoleMessages.replayNoDefaultFile(),
             ConsoleMessages.replayFileTooLarge("server_01.srr", 64),
