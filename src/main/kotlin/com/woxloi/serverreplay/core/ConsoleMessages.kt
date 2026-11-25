@@ -114,6 +114,17 @@ object ConsoleMessages {
     fun replayFrame(elapsedMillis: Long, players: Int, blocks: Int): String =
         "リプレイフレーム（経過: ${elapsedMillis}ms / プレイヤー: $players / ブロック変更: $blocks）。"
 
+    fun replayBlockChangesTooMany(count: Int, max: Int): String =
+        "ブロック変更が上限を超えています（変更: $count / 上限: $max）。"
+
+    fun replayBlockPositionInvalid(x: Int, y: Int, z: Int): String =
+        "ブロック座標が不正です: ($x, $y, $z)"
+
+    fun replayBlockTypeBlank(): String = "ブロック種別が空です。"
+
+    fun replayBlockTypeTooLong(max: Int): String =
+        "ブロック種別が上限を超えています（上限: $max 文字）。"
+
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 
     fun replayCorruptReason(): String = "記録形式が不正です。"

@@ -1,0 +1,26 @@
+package com.woxloi.serverreplay.replay
+
+/**
+ * リプレイ専用ワールドへブロック変更を適用する port。
+ *
+ * Bukkit や Multiverse-Core の型を含めず、service と server-free テストが
+ * 同じ契約を使えるようにする。書き込み先は [ReplayWorldId] で指定し、
+ * 利用者入力や記録元ワールド名を直接渡さない。
+ */
+interface ReplayPlaybackTarget {
+
+    /** 検証済みの変更を専用ワールドへ適用する。 */
+    fun apply(world: ReplayWorldId, changes: List<ReplayBlockChange>): ReplayPlaybackResult
+
+    /** target 内部の追跡情報を破棄する。専用ワールドの削除は行わない。 */
+    fun reset(world: ReplayWorldId): ReplayPlaybackResult
+}
+
+/** 実ブロック再生が無効なときの既定実装。ワールドを一切変更しない。 */
+object NoOpReplayPlaybackTarget : ReplayPlaybackTarget {
+    override fun apply(world: ReplayWorldId, changes: List<ReplayBlockChange>): ReplayPlaybackResult =
+        ReplayPlaybackResult.Success(0)
+
+    override fun reset(world: ReplayWorldId): ReplayPlaybackResult =
+        ReplayPlaybackResult.Success(0)
+}
