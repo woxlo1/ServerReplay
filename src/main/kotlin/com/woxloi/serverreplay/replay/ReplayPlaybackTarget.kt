@@ -1,7 +1,7 @@
 package com.woxloi.serverreplay.replay
 
 /**
- * リプレイ専用ワールドへブロック変更を適用する port。
+ * リプレイ専用ワールドへブロック変更とプレイヤー姿勢を適用する port。
  *
  * Bukkit や Multiverse-Core の型を含めず、service と server-free テストが
  * 同じ契約を使えるようにする。書き込み先は [ReplayWorldId] で指定し、
@@ -9,8 +9,15 @@ package com.woxloi.serverreplay.replay
  */
 interface ReplayPlaybackTarget {
 
-    /** 検証済みの変更を専用ワールドへ適用する。 */
+    /** 検証済みのブロック変更を専用ワールドへ適用する。 */
     fun apply(world: ReplayWorldId, changes: List<ReplayBlockChange>): ReplayPlaybackResult
+
+    /**
+     * 検証済みの参加者姿勢を専用ワールドへ適用する。
+     * 対象外のプレイヤーを動かさず、既定では何もしない。
+     */
+    fun applyPlayers(world: ReplayWorldId, poses: List<ReplayPlayerPose>): ReplayPlaybackResult =
+        ReplayPlaybackResult.Success(0)
 
     /** target 内部の追跡情報を破棄する。専用ワールドの削除は行わない。 */
     fun reset(world: ReplayWorldId): ReplayPlaybackResult
