@@ -572,16 +572,36 @@ class ReplayService(
                 return false
             }
         }
+        val participants = activeWorld?.participants?.map { it.toString() }?.toSet().orEmpty()
+        val poses = when (val planned = ReplayPlayerPlaybackPlanner.plan(state, participants)) {
+            is ReplayPlayerPlaybackPlanResult.Success -> planned.poses
+            is ReplayPlayerPlaybackPlanResult.Failure -> {
+                logger.warning(ConsoleMessages.replayPlayerPlaybackFailed(planned.reason))
+                return false
+            }
+        }
 
         when (val applied = playbackTarget.apply(world, changes)) {
             is ReplayPlaybackResult.Success -> {
                 logger.info(
                     ConsoleMessages.replayPlaybackApplied(world.worldName, applied.appliedCount),
                 )
-                return true
             }
             is ReplayPlaybackResult.Failure -> {
                 logger.warning(ConsoleMessages.replayPlaybackFailed(applied.reason))
+                return false
+            }
+        }
+
+        when (val applied = playbackTarget.applyPlayers(world, poses)) {
+            is ReplayPlaybackResult.Success -> {
+                logger.info(
+                    ConsoleMessages.replayPlayerPlaybackApplied(world.worldName, applied.appliedCount),
+                )
+                return true
+            }
+            is ReplayPlaybackResult.Failure -> {
+                logger.warning(ConsoleMessages.replayPlayerPlaybackFailed(applied.reason))
                 return false
             }
         }
