@@ -6,10 +6,11 @@
 リプレイ終了時にそのワールドを削除する契約を定義する。ワールド作成・削除は
 Multiverse-Core の公開 API を任意依存（`softdepend`）として使う。
 
-この文書は設計記録である。Multiverse-Core adapter とリプレイ service の
-ライフサイクル境界はサーバー不要テストで検証済み、Bukkit 側への注入はコンパイルで
-確認済みだが、Paper 上での Multiverse-Core 検証、ブロック／エンティティの実再生は
-完了していない。
+この文書は設計記録である。Multiverse-Core adapter、リプレイ service のライフサイクル境界、
+Bukkit 側への注入はサーバー不要テストとコンパイルで確認済みである。Paper 1.21.8 と
+Multiverse-Core 5.8.2 を使ったスモークでも、専用ワールドの作成、参加者の移動、
+元位置への復帰、`stop` 後の削除、元ワールド非改変、サーバー正常終了を確認した。
+ブロック／エンティティの実再生、E2E、サポートティアは主張しない。
 
 ## 依存先の確認 evidence
 
@@ -110,8 +111,47 @@ interface ReplayWorldGateway {
   `FAILED` 遷移を確認する。
 - コンパイルは `compileOnly` 依存で通し、Multiverse-Core の JAR を成果物へ同梱しない。
 - Paper スモークでは Multiverse-Core を導入し、専用ワールド生成、参加者の移動、
-  `stop` 後の削除、元ワールド非改変、サーバー正常終了を確認する。
+  `stop` 後の削除、元ワールド非改変、サーバー正常終了を確認した（下記参照）。
 - Bukkit モック、実ブロック再生、実エンティティ再生、E2E、サポートティアは主張しない。
+
+## Paper スモーク結果（2026-11-25）
+
+前提:
+
+- Paper `1.21.8-60-main@29c8822`、Java 21、`plugins/multiverse-core-5.8.2.jar`
+  （SHA-256 `792252b6bbcf17c94ab8385e595281c830d7a40c946aea1832d8a010702bb630`）。
+- `ServerReplay-0.1.0-SNAPSHOT.jar` はマージ済み `d167625` のソースから再ビルドして配置。
+- スモーク用 `config.yml` は `replay.enabled: true`、`replay.world.enabled: true`。
+- コマンド発行者は Paper へ接続した一時ボット `SmokeBot`。サーバーは offline mode。
+- 実行スクリプトは一時ディレクトリの `run-replay-world-smoke.ps1` で、リポジトリには
+  含まない。`logs/latest.log`、プレイヤー受信用 `replay-world-components.log`、
+  `plugins/Multiverse-Core/worlds.yml`、ワールドフォルダーを検証した。
+
+観測結果:
+
+| 検証項目 | 結果 |
+|---|---|
+| Multiverse-Core の読み込み | `Bukkit plugins (2): Multiverse-Core (5.8.2), ServerReplay (0.1.0-SNAPSHOT)` |
+| 設定の反映 | 起動ログに `リプレイ専用ワールド: 有効` |
+| 開始前の位置 | `[7.5d, 73.0d, 2.5d]` / `minecraft:overworld` |
+| 開始後のワールドフォルダー | `replay_server_world` が存在 |
+| 開始後の位置 | `[2.0d, 67.0d, 0.0d]` / `minecraft:replay_server_world` |
+| 開始後のプレイヤー通知 | `リプレイを開始しました: server.srr / ワールド replay_server_world` |
+| `stop` 後のワールドフォルダー | 存在しない |
+| `stop` 後の位置 | `[7.5d, 73.0d, 2.5d]` / `minecraft:overworld` |
+| Multiverse の登録 | `worlds.yml` に `replay` の記述なし |
+| 元ワールドのブロック | `BASELINE_DIRT`、`ORIGINAL_WORLD_UNCHANGED_MID`、`ORIGINAL_WORLD_UNCHANGED_AFTER` |
+| サーバー終了 | `SERVER_EXITED code=0` |
+
+補足:
+
+- 初回スモークでは `replay.world.enabled: true` が `ConfigManager` から `ConfigParser` へ
+  渡っておらず、専用ワールドが作成されなかった。設定キーの受け渡しを修正した
+  `d167625` で再実行し、上記の結果を得た。
+- ワールド生成時に `Can't keep up!` の警告が 1 回出た。今回のスモークは続行して成功したが、
+  パフォーマンス特性を保証するものではない。
+- これはスモークエビデンスであり、サポートティア、実ブロック／エンティティ再生、
+  E2E、全プレイヤー参加を示すものではない。
 
 ## この設計で扱わないこと
 
