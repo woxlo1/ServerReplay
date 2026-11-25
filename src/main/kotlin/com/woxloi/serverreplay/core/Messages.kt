@@ -72,7 +72,7 @@ object Messages {
     fun replayFailed(reason: String): String = withPrefix("リプレイの処理に失敗しました: $reason")
 
     fun replayPlaybackFailed(): String =
-        withPrefix("リプレイのブロック再生に失敗しました。コンソールを確認してください。")
+        withPrefix("リプレイの再生に失敗しました。コンソールを確認してください。")
 
     fun replayAlreadyPlaying(): String = withPrefix("リプレイはすでに再生中です。")
 
