@@ -12,11 +12,17 @@ repositories {
         name = 'papermc'
         url = 'https://repo.papermc.io/repository/maven-public/'
     }
+    maven {
+        name = 'onarandombox'
+        url = 'https://repo.onarandombox.com/content/groups/public/'
+    }
 }
 
 dependencies {
     // Paper API はコンパイル時のみ必要。サーバーが実行時に提供する。
     compileOnly 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
+    // Multiverse-Core は任意依存。サーバーが提供するため成果物へ同梱しない。
+    compileOnly 'org.mvplugins.multiverse.core:multiverse-core:5.8.2'
     testImplementation 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
     testImplementation 'org.jetbrains.kotlin:kotlin-test:2.1.20'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
@@ -78,6 +84,9 @@ tasks.register('verifyJarContents') {
             def names = zip.entries().toList().collect { it.name }
             if (!names.contains('kotlin/jvm/internal/Intrinsics.class')) {
                 throw new GradleException('JAR に Kotlin runtime が同梱されていません。')
+            }
+            if (names.any { it.startsWith('org/mvplugins/') }) {
+                throw new GradleException('任意依存の Multiverse-Core が JAR へ同梱されています。')
             }
         } finally {
             zip.close()
