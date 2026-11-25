@@ -249,6 +249,7 @@ class ReplayServiceTest {
         replayTickIntervalTicks = intervalTicks,
         replayDefaultFile = defaultFile,
         replayMaxFileSizeMib = maxFileSizeMib,
+        replayWorldEnabled = false,
     )
 
     private class FakeScheduler : ReplayScheduler {

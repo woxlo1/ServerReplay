@@ -41,6 +41,18 @@ object Messages {
 
     fun replayStarted(fileName: String): String = withPrefix("リプレイを開始しました: $fileName")
 
+    fun replayStartedInWorld(fileName: String, worldName: String): String =
+        withPrefix("リプレイを開始しました: $fileName / ワールド: $worldName")
+
+    fun replayWorldUnavailable(): String = withPrefix("リプレイ専用ワールドを利用できません。")
+
+    fun replayWorldCreationFailed(): String = withPrefix("リプレイ専用ワールドを作成できませんでした。")
+
+    fun replayWorldEnterFailed(): String = withPrefix("リプレイ専用ワールドへ移動できませんでした。")
+
+    fun replayWorldCleanupFailed(): String =
+        withPrefix("リプレイ専用ワールドを削除できませんでした。コンソールを確認してください。")
+
     fun replayPaused(): String = withPrefix("リプレイを一時停止しました。")
 
     fun replayStopped(): String = withPrefix("リプレイを停止しました。")

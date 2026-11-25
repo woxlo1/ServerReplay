@@ -16,6 +16,7 @@ object ConfigParser {
     private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
     private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
     private const val REPLAY_MAX_FILE_SIZE_KEY = "replay.max-file-size-mib"
+    private const val REPLAY_WORLD_ENABLED_KEY = "replay.world.enabled"
 
     private const val DEFAULT_DEBUG = false
     private const val DEFAULT_RECORDING_ENABLED = false
@@ -25,6 +26,7 @@ object ConfigParser {
     private const val DEFAULT_REPLAY_ENABLED = false
     private const val DEFAULT_REPLAY_TICK_INTERVAL_TICKS = 1
     private const val DEFAULT_REPLAY_MAX_FILE_SIZE_MIB = 64
+    private const val DEFAULT_REPLAY_WORLD_ENABLED = false
     private const val REPLAY_TICK_INTERVAL_MIN = 1
     private const val REPLAY_TICK_INTERVAL_MAX = 20
     private const val REPLAY_FILE_NAME_FORMAT = "[A-Za-z0-9_-]+\\.srr"
@@ -78,6 +80,14 @@ object ConfigParser {
             "$REPLAY_MAX_FILE_SIZE_KEY は 1 以上の整数で指定してください。",
         )
 
+        val replayWorldEnabled = booleanValue(
+            values,
+            REPLAY_WORLD_ENABLED_KEY,
+            DEFAULT_REPLAY_WORLD_ENABLED,
+        ) ?: return ConfigLoadResult.Failure(
+            "$REPLAY_WORLD_ENABLED_KEY は true または false で指定してください。",
+        )
+
         return ConfigLoadResult.Success(
             ServerReplayConfig(
                 debug = debug,
@@ -89,6 +99,7 @@ object ConfigParser {
                 replayTickIntervalTicks = replayTickInterval,
                 replayDefaultFile = replayDefaultFile,
                 replayMaxFileSizeMib = replayMaxFileSizeMib,
+                replayWorldEnabled = replayWorldEnabled,
             )
         )
     }

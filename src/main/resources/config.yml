@@ -29,3 +29,7 @@ replay:
   # default-file: server_01.srr
   # 読み込む .srr ファイルの上限（MiB）。デフォルトは 64 です。
   max-file-size-mib: 64
+  world:
+    # true にすると、リプレイ開始時に Multiverse-Core で専用ワールドを作成します。
+    # Multiverse-Core が無い場合は start を失敗させます。デフォルトは false です。
+    enabled: false
