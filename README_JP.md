@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）に加え、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドが実装されています。Paper 1.21.8 build 60 のスモークでは status/log 限定のコマンド動作、不正パス拒否、停止時のタスク解除、ワールド非改変を確認しましたが、実再生や一般提供は主張しません。
+Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）に加え、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドが実装されています。Paper 1.21.8 + Multiverse-Core 5.8.2 のスモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。プレイヤー／エンティティの実再生、E2E、一般提供は主張しません。
 
 ### 実装済み
 
@@ -52,7 +52,7 @@ Paper サーバー上ではコンソールからの `help` / `status` / `reload`
 非 op プレイヤーでは `help` が表示され、`status` と `reload` が
 `このコマンドを実行する権限がありません。` で拒否されることも確認しました。
 
-Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper スモークで status/log 操作を確認）:
+Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper スモークで status/log 操作とブロック配置／破壊の実適用を確認）:
 
 - `RecordingSnapshot.fromFields`：`toFields()` で平坦化したフィールドから不変スナップショットを復元
 - `ReplayFileLoader`：保存済み `.srr` をサーバーなしで読み込み、タイムラインへ変換
@@ -64,17 +64,20 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `ReplayStateProjector`：スナップショットへ参加・退出・ブロック配置／破壊を適用した状態を導出。`ReplaySession.stateAt()` から取得可能
 - `ReplayPaths`：利用者指定のファイル名を検証し、記録ディレクトリ配下へ解決
 - `ReplayRunner`：注入された単調時計でセッションを進め、一時停止・停止・シークを管理
+- `ReplayBlockPlaybackPlanner`：累積ブロック変更を検証し、決定論的な適用計画へ変換
+- `ReplayPlaybackTarget` / `NoOpReplayPlaybackTarget`：ブロック適用の port と安全な既定実装
+- `BukkitReplayPlaybackTarget`：公開 Bukkit API のみでリプレイ専用ワールドへブロックを適用
 - `replay.*` 設定の型付き検証と、リプレイ用の日本語メッセージ
-- `ReplayService` / `ReplayScheduler`：非同期読み込み、メインスレッドでの完了反映、再生更新タスク、一時停止・再開・停止・シーク
+- `ReplayService` / `ReplayScheduler`：非同期読み込み、メインスレッドでの完了反映、再生更新タスク、一時停止・再開・停止・シーク、ブロック適用と清扫
 - `ReplayModule`：設定に応じた初期化と、停止時・再読み込み時のタスク解除
 - `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
-- 全 143 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
+- 全 176 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認し、Paper 1.21.8 + Multiverse-Core 5.8.2 でブロック配置／破壊の実適用を確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
 
-詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md) を参照してください。
+詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md) を参照してください。
 
 ### 未実装
 
-Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティ / ブロックの実再生、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、`/sr replay` は Paper スモークで確認した状態表示と日本語応答に限定されます。
+Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット・コンテナ・ブロック NBT の再生、スナップショット時点の初期地形再現、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 

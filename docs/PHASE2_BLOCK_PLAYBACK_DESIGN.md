@@ -4,7 +4,7 @@
 
 Phase 2 の実再生を、一度にプレイヤー / エンティティ / ワールド全体へ広げず、
 「記録されたブロック変更だけをリプレイ専用ワールドへ適用する」第一段の契約を定義する。
-この文書は設計記録であり、この時点では実装済みを意味しない。
+この文書は設計契約と、第一段が実装・検証済みである状況を記録する。
 
 現在の到達点は次のとおりである。
 
@@ -12,10 +12,16 @@ Phase 2 の実再生を、一度にプレイヤー / エンティティ / ワー
   再生ランナー、`ReplayService`、コマンドは実装済みである。
 - `ReplayStateProjector` は `ReplayProjectedState.blockChanges` に配置 / 破壊の
   累積変更を不変データとして保持する。スナップショットはブロック状態を保持しない。
+- `ReplayBlockPlaybackPlanner`、適用先 port、`ReplayService` への統合、
+  `BukkitReplayPlaybackTarget` を追加済みである。
 - Paper 1.21.8 + Multiverse-Core 5.8.2 のスモークで、専用ワールドの作成、
   参加者の移動、元位置復帰、`stop` 後の削除、元ワールド非改変を確認済みである。
   詳細は `docs/REPLAY_WORLD_ISOLATION_DESIGN.md` を参照する。
-- プレイヤー、エンティティ、ブロックの実再生、E2E、サポートティアは未実装・未検証である。
+- 同じ構成で、記録済みブロックの配置と破壊が専用ワールドへ実際に適用され、
+  元ワールドが不変であることを確認済みである。
+  詳細は [ブロック再生スモークエビデンス](PHASE2_BLOCK_PLAYBACK_EVIDENCE.md) を参照する。
+- プレイヤー、エンティティ、E2E、サポートティアは未実装・未検証である。
+  ブロック再生も 2 座標のスモークエビデンスであり、一般提供ではない。
 
 ## 基本方針
 
@@ -31,9 +37,9 @@ Phase 2 の実再生を、一度にプレイヤー / エンティティ / ワー
 
 ## データ契約
 
-### サーバー不要のプランナー
+### サーバー不要のプランナー（実装済み）
 
-`ReplayBlockPlaybackPlanner` を `replay` パッケージへ追加する。
+`ReplayBlockPlaybackPlanner` を `replay` パッケージへ追加した。
 
 ```kotlin
 object ReplayBlockPlaybackPlanner {
@@ -61,9 +67,9 @@ object ReplayBlockPlaybackPlanner {
 実際の `World.minHeight` / `World.maxHeight - 1` で再検証する。
 将来のバージョンで範囲が変わっても、adapter の実ワールド範囲チェックが残る。
 
-### 適用先 port
+### 適用先 port（実装済み）
 
-`ReplayPlaybackTarget` を追加する。Bukkit 型を含めず、fake を注入できるようにする。
+`ReplayPlaybackTarget` を追加した。Bukkit 型を含めず、fake を注入できるようにする。
 
 ```kotlin
 interface ReplayPlaybackTarget {
@@ -80,10 +86,10 @@ interface ReplayPlaybackTarget {
 - 書き込み先を port が受け取るのは `ReplayWorldId` だけであり、生のファイル名や
   記録元ワールド名は渡さない。
 
-## ReplayService との統合
+## ReplayService との統合（実装済み）
 
 - `ReplayService` に `playbackTarget: ReplayPlaybackTarget = NoOpReplayPlaybackTarget`
-  を追加する。
+  を追加した。
 - `ReplayRunner` の sink を service 内で包み、まずブロック再生を行い、
   成功したときだけ既存のデバッグ sink を呼ぶ。
 - `activeWorld == null`、または投影状態が null のときは `apply` を呼ばない。
@@ -99,9 +105,10 @@ interface ReplayPlaybackTarget {
 - 次の経路はすべて既存の `cleanupWorld()` を通るため、同じ `reset` 契約を使う。
   `stop`、設定再読み込み、プラグイン無効化、自然終了、致命的な tick 失敗。
 
-## Bukkit adapter
+## Bukkit adapter（実装済み）
 
-`BukkitReplayPlaybackTarget` を別 PR で追加する。
+`BukkitReplayPlaybackTarget` を追加した。Multiverse-Core の型には依存せず、
+Bukkit の公開 API だけを使用する。
 
 1. メインスレッドで呼ばれていることを確認する。
 2. `worldId.worldName` と名前が完全一致する `World` を取得する。
@@ -124,15 +131,16 @@ interface ReplayPlaybackTarget {
   reset 失敗を表す日本語を追加する。コードへ直接文字列を書かない。
 - プレイヤーへ内部例外、絶対パス、座標一覧、マテリアル解決の詳細は表示しない。
 - 再生が始まったことやブロックが再生されたことを一般提供として告知しない。
-  Paper スモークで確認するまでは、実再生を「利用可能」と書かない。
+  Paper スモークで確認済みでも、第一段はスモークエビデンスであり、
+  プレイヤー / エンティティ再生を含む「利用可能」という主張はしない。
 
 ## 検証方針
 
-### サーバー不要テスト
+### サーバー不要テスト（実行済み）
 
 - 配置と破壊の変換、決定論的な順序、入力状態の不変性。
 - 上限超過、不正座標、空白 / 過長な blockType、未知マテリアル相当の文字列。
-  adapter のマテリアル検証は Paper スモークで確認する。
+  adapter の `STONE` / `AIR` の解決は Paper スモークで確認済みである。
 - fake target による service テストで、次を確認する。
   - 専用ワールドが有効なときだけ `apply` が呼ばれる。
   - 投影状態が null のときは `apply` が呼ばれない。
@@ -140,13 +148,14 @@ interface ReplayPlaybackTarget {
   - `stop` / 再読み込み / 無効化 / 自然終了 / 致命失敗 / `seek` で `reset` が呼ばれる。
   - no-op target では既存の status / log 動作が変わらない。
 
-### Paper スモーク（別 PR）
+### Paper スモーク（実行済み）
 
 - Paper 1.21.8 + Multiverse-Core 5.8.2 で、`replay.world.enabled: true` と
-  ブロック配置 / 破壊イベント入りの一時 `.srr` を使う。
+  ブロック配置 / 破壊イベント入りの一時 `.srr` を使った。
 - 専用ワールド内の対象座標が記録どおりに変わること、元ワールドが不変であること、
-  `stop` 後に専用ワールドと Multiverse 登録が消えることを確認する。
-- ログ、座標、チャット通知、サーバー終了コードを記録する。
+  `stop` 後に専用ワールドと Multiverse 登録が消えることを確認した。
+- ログ、座標、サーバー終了コードを記録した。
+- 確認結果は [ブロック再生スモークエビデンス](PHASE2_BLOCK_PLAYBACK_EVIDENCE.md) に記載する。
 - 成功してもスモークエビデンスであり、サポートティアや E2E は主張しない。
 
 ## このスライスで扱わないこと
@@ -158,12 +167,13 @@ interface ReplayPlaybackTarget {
 - デバッガー、カメラ、解析、永続化、公開 API、一般提供。
 - Bukkit モックを導入した検証と、実装前の「再生可能」という主張。
 
-## 実装順序
+## 実装順序と完了状況
 
-1. 本設計を記録する（この PR）。
-2. `ReplayBlockChange`、プランナー、port、no-op 実装とサーバー不要テスト。
-3. `ReplayService` への注入と清扫経路のテスト。
-4. Bukkit / Multiverse adapter と `ServerReplay` への注入。
-5. Paper スモークと、確認結果を記録する最終エビデンス PR。
+1. 本設計を記録する（完了）。
+2. `ReplayBlockChange`、プランナー、port、no-op 実装とサーバー不要テスト（完了）。
+3. `ReplayService` への注入と清扫経路のテスト（完了）。
+4. Bukkit / Multiverse adapter と `ServerReplay` への注入（完了）。
+5. Paper スモークと、確認結果を記録する最終エビデンス（完了）。
 
-各段階は別 PR とし、実装が完了していない機能を利用可能と記載しない。
+各段階は別 PR で統合した。この文書は第一段の完了を記録するものであり、
+実装が完了していない機能を利用可能とは記載しない。
