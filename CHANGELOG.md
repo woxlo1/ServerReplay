@@ -96,7 +96,11 @@
 - `/sr export <file> [focus] [interval-millis]`：`serverreplay.status` 権限、保存済み `.srr` の明示指定、既定 1000ms のサンプリング、追跡対象と間隔の指定、日本語応答を追加。`ReplayService` の公開契約は変更していない。
 - `CameraSessionSource` / `CameraSessionResult` / `ReplayFileCameraSessionSource`：入力ファイルのパス拒否と読み込み失敗を分類する境界。
 - `CinematicExportTarget` / `ReplayFileCinematicExportTarget`：検証済み `.camera.txt` への書き込み境界。内部例外の本文は利用者へ渡さない。
-- コマンド接続のテスト 15 件を追加し、合計 316 件のテストが成功。UI、実カメラ、レンダリング、動画・画像出力、比較、インポート、実サーバー検証は未実施。
+- コマンド接続のテスト 15 件を追加し、当時合計 316 件のテストが成功。UI、実カメラ、レンダリング、動画・画像出力、比較、インポート、実サーバー検証は未実施。
+- `com.woxloi.serverreplay.analytics`：`AnalyticsLimits` / `ReplayParticipantStats` / `ReplayBlockStats` / `ReplayHeatmapCell` / `ReplayAnalyticsReport` / `ReplayAnalyticsAnalyzer` が記録済みイベントから参加者統計、ブロック統計、ヒートマップを決定的に導く。
+- `com.woxloi.serverreplay.combat`：`ReplayCombatEventContract` / `ReplayCombatAnalyzer` / `ReplayCombatResult` が将来のコンバット契約だけを解釈し、現行 recorder の記録では `Unavailable` を返す。実記録ありや実装済みのコンバット解析は主張しない。
+- `com.woxloi.serverreplay.search`：`ReplaySearchQuery` / `ReplaySearchEngine` / `ReplaySearchResult` が経過時刻、種別、参加者、ワールド、全文で上限付き検索を行い、再生カーソルを変更しない。
+- 解析 6、コンバット 3、検索 5 件のサーバー不要テストを追加し、合計 330 件のテストが成功。コマンド／UI、コンバット実記録、SQLite インデックス、実サーバー検証は未実施。
 
 ### Fixed
 
@@ -108,4 +112,4 @@
 ### Not implemented
 
 - Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証。
-- 全ワールド再構築、連続的なプレイヤー／エンティティ移動の記録・補間、エンティティ AI / NBT / 生成・削除イベント、チャット整形・チャンネル・完全な NBT、完全なインベントリ履歴、看板の装飾・裏面、デバッガーの UI 接続とタイムトラベル操作、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、解析、Developer API、マルチサーバー対応。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢・局所地形・チャット・コンテナ・看板・コンテナ操作イベント・デバッガーコアと `/sr debug`・カメラ／シネマティック／エクスポートコア・`/sr export` のサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
+- 全ワールド再構築、連続的なプレイヤー／エンティティ移動の記録・補間、エンティティ AI / NBT / 生成・削除イベント、チャット整形・チャンネル・完全な NBT、完全なインベントリ履歴、看板の装飾・裏面、デバッガーの UI 接続とタイムトラベル操作、解析／検索のコマンド・UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API、マルチサーバー対応。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢・局所地形・チャット・コンテナ・看板・コンテナ操作イベント・デバッガーコアと `/sr debug`・カメラ／シネマティック／エクスポートコア・`/sr export`・解析／検索コアのサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
