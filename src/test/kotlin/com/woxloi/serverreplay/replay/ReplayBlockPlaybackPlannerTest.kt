@@ -32,6 +32,33 @@ class ReplayBlockPlaybackPlannerTest {
     }
 
     @Test
+    fun `初期地形を先に置き同じ座標のイベント変更で上書きする`() {
+        val terrain = linkedMapOf(
+            ReplayBlockPosition(4, 5, 6) to "DIRT",
+            ReplayBlockPosition(1, 1, 0) to "STONE",
+        )
+        val changes = linkedMapOf(
+            ReplayBlockPosition(1, 1, 0) to "GRASS_BLOCK",
+            ReplayBlockPosition(2, 1, 0) to null,
+        )
+        val state = projected(changes, terrain)
+
+        val result = ReplayBlockPlaybackPlanner.plan(state)
+
+        assertTrue(result is ReplayBlockPlaybackPlanResult.Success)
+        assertEquals(
+            listOf(
+                ReplayBlockChange(ReplayBlockPosition(1, 1, 0), "GRASS_BLOCK"),
+                ReplayBlockChange(ReplayBlockPosition(2, 1, 0), null),
+                ReplayBlockChange(ReplayBlockPosition(4, 5, 6), "DIRT"),
+            ),
+            result.changes,
+        )
+        assertEquals(terrain, state.initialTerrain)
+        assertEquals(changes, state.blockChanges)
+    }
+
+    @Test
     fun `変更がない場合は空のプランを返す`() {
         val result = ReplayBlockPlaybackPlanner.plan(projected(emptyMap()))
 
@@ -47,6 +74,42 @@ class ReplayBlockPlaybackPlannerTest {
         val result = ReplayBlockPlaybackPlanner.plan(projected(changes))
 
         assertFailureContains(result, "上限")
+    }
+
+    @Test
+    fun `初期地形とイベント変更の合計が上限を超える場合は失敗する`() {
+        val terrain = (0 until 64).associate {
+            ReplayBlockPosition(10_000 + it, 0, 0) to "STONE"
+        }
+        val changes = (0 until ReplayBlockPlaybackPlanner.MAX_CHANGES_PER_FRAME + 1).associate {
+            ReplayBlockPosition(it, 0, 0) to "DIRT"
+        }
+
+        val result = ReplayBlockPlaybackPlanner.plan(projected(changes, terrain))
+
+        assertFailureContains(result, "上限")
+    }
+
+    @Test
+    fun `初期地形の種別と座標が不正なら失敗する`() {
+        val blank = ReplayBlockPlaybackPlanner.plan(
+            projected(emptyMap(), mapOf(ReplayBlockPosition(0, 0, 0) to "   ")),
+        )
+        assertFailureContains(blank, "空")
+
+        val invalidPosition = ReplayBlockPlaybackPlanner.plan(
+            projected(
+                emptyMap(),
+                mapOf(
+                    ReplayBlockPosition(
+                        0,
+                        ReplayBlockPlaybackPlanner.MAX_BLOCK_Y + 1,
+                        0,
+                    ) to "STONE",
+                ),
+            ),
+        )
+        assertFailureContains(invalidPosition, "座標")
     }
 
     @Test
@@ -101,6 +164,7 @@ class ReplayBlockPlaybackPlannerTest {
 
     private fun projected(
         changes: Map<ReplayBlockPosition, String?>,
+        initialTerrain: Map<ReplayBlockPosition, String> = emptyMap(),
     ): ReplayProjectedState = ReplayProjectedState(
         snapshotTimestampNanos = 0L,
         world = "world",
@@ -111,6 +175,7 @@ class ReplayBlockPlaybackPlannerTest {
         blockChanges = changes,
         appliedEventCount = changes.size,
         ignoredEventCount = 0,
+        initialTerrain = initialTerrain,
     )
 
     private fun assertFailureContains(
