@@ -17,6 +17,7 @@ class CommandModule(
     private val moduleManager: ModuleManager,
     private val replayService: ReplayOperations?,
     private val logger: PluginLogger,
+    private val debugSource: DebugSessionSource? = null,
 ) : ServerReplayModule {
 
     override val name = "command"
@@ -28,7 +29,14 @@ class CommandModule(
             ?: throw ModuleInitializationException("plugin.yml に serverreplay コマンドが定義されていません。")
 
         // getDescription() は非推奨のため、Paper の PluginMeta からバージョンを取得する。
-        val handler = ServerReplayCommand(configManager, moduleManager, replayService, logger, plugin.pluginMeta.version)
+        val handler = ServerReplayCommand(
+            configManager,
+            moduleManager,
+            replayService,
+            logger,
+            plugin.pluginMeta.version,
+            debugSource,
+        )
         registered.setExecutor(handler)
         registered.tabCompleter = handler
         command = registered
