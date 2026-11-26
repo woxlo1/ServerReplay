@@ -237,6 +237,39 @@ object ConsoleMessages {
     fun replayChatSendFailed(worldName: String): String =
         "リプレイ専用ワールドへのチャット送信に失敗しました: $worldName"
 
+    fun replayContainerTooMany(count: Int, max: Int): String =
+        "コンテナが上限を超えています（件数: $count / 上限: $max）。"
+
+    fun replayContainerPositionInvalid(x: Int, y: Int, z: Int): String =
+        "記録されたコンテナ座標が範囲外です: ($x, $y, $z)"
+
+    fun replayContainerTypeInvalid(type: String): String =
+        "記録されたコンテナ種別が不正です: $type"
+
+    fun replayContainerItemInvalid(material: String): String =
+        "記録されたコンテナアイテムが不正です: $material"
+
+    fun replayContainerItemsTooMany(count: Int, max: Int): String =
+        "コンテナアイテムが上限を超えています（個数: $count / 上限: $max）。"
+
+    fun replayContainerPlaybackFailed(reason: String): String =
+        "リプレイのコンテナ再生に失敗しました: $reason"
+
+    fun replayContainerPlaybackApplied(worldName: String, count: Int): String =
+        "リプレイのコンテナ初期状態を適用しました: $worldName（件数: $count）"
+
+    fun replayContainerPlaybackWrongThread(): String =
+        "リプレイのコンテナ再生はメインスレッドで実行する必要があります。"
+
+    fun replayContainerWriteFailed(worldName: String): String =
+        "リプレイ専用ワールドへのコンテナ書き込みに失敗しました: $worldName"
+
+    fun replayContainerSlotInvalid(slot: Int): String =
+        "コンテナのスロットが範囲外です: $slot"
+
+    fun replayContainerMaterialNotItem(material: String): String =
+        "記録されたアイテム種別はアイテムではありません: $material"
+
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 
     fun replayCorruptReason(): String = "記録形式が不正です。"
