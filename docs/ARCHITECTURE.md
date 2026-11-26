@@ -75,13 +75,13 @@ ServerReplay
 
 ## パッケージの追加状況
 
-`recording` とその下の `format` / `storage` は Phase 1 で追加済みです。`replay` は Phase 2 のサーバー不要コアとして追加済みです。タイムライン、再生カーソル、スナップショット索引、再生セッション、状態投影は独立パッケージではなく `replay` に配置しています。`debugger` は Phase 3 のサーバー不要コアとして追加済みです。
+`recording` とその下の `format` / `storage` は Phase 1 で追加済みです。`replay` は Phase 2 のサーバー不要コアとして追加済みです。タイムライン、再生カーソル、スナップショット索引、再生セッション、状態投影は独立パッケージではなく `replay` に配置しています。`debugger` は Phase 3 のサーバー不要コアとして追加済みで、`/sr debug` から保存済みファイルを明示指定して検査できます。
 
 | パッケージ | 担当フェーズ | 状況 | 目的 |
 |---|---|---|---|
 | `recording` / `recording.format` / `recording.storage` | Phase 1 | 追加済み | イベント取得、スナップショット、バッファ、独自バイナリ形式、保存 |
 | `replay` | Phase 2 | サーバー不要コア追加済み | タイムライン、再生カーソル、状態遷移、スナップショット索引、再生セッション、状態投影（サーバー統合と実再生は未実装） |
-| `debugger` | Phase 3 | サーバー不要コア追加済み | Event Trace、Breakpoint、Inspector（コマンド／UI 未接続） |
+| `debugger` | Phase 3 | コアと `/sr debug` 接続済み | Event Trace、Breakpoint、Inspector、安全なファイル読み込み（UI 未接続） |
 | `world` | Phase 4 | 未追加 | 隔離環境でのワールド再構築 |
 | `analytics` / `combat` | Phase 5 | 未追加 | 統計とヒートマップ |
 | `camera` / `search` | Phase 6 | 未追加 | カメラワークと検索 |
