@@ -179,4 +179,126 @@ class RecordingSnapshotFieldsTest {
             }.message!!.contains("重複"),
         )
     }
+
+    @Test
+    fun `初期地形パッチを往復できる`() {
+        val snapshot = RecordingSnapshot(
+            10L,
+            "world",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            listOf(
+                TerrainBlockSnapshot(1, 63, -2, "STONE"),
+                TerrainBlockSnapshot(2, 63, -2, "DIRT"),
+            ),
+        )
+
+        val fields = snapshot.toFields()
+        assertEquals("2", fields["terrain_count"])
+        assertEquals("STONE", fields["terrain[0].type"])
+        assertEquals("63", fields["terrain[1].y"])
+        assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
+    }
+
+    @Test
+    fun `地形のない旧フィールドは空として復元する`() {
+        val fields = RecordingSnapshot(10L, "world", 0L, false, false, emptyList()).toFields()
+
+        assertFalse(fields.containsKey("terrain_count"))
+        assertTrue(RecordingSnapshot.fromFields("world", fields)!!.terrain.isEmpty())
+    }
+
+    @Test
+    fun `地形ブロック数と実際の内容が一致しなければ拒否する`() {
+        val fields = RecordingSnapshot(
+            10L,
+            "world",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            listOf(TerrainBlockSnapshot(0, 63, 0, "STONE")),
+        ).toFields().toMutableMap()
+        fields.remove("terrain_count")
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            RecordingSnapshot.fromFields("world", fields)
+        }
+        assertTrue(error.message!!.contains("一致しません"))
+    }
+
+    @Test
+    fun `不正な地形情報は拒否する`() {
+        val base = RecordingSnapshot(
+            10L,
+            "world",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            listOf(TerrainBlockSnapshot(0, 63, 0, "STONE")),
+        ).toFields()
+
+        val wrongCount = base.toMutableMap().also { it["terrain_count"] = "not-a-number" }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", wrongCount)
+            }.message!!.contains("地形ブロック数"),
+        )
+
+        val wrongType = base.toMutableMap().also { it["terrain[0].type"] = "stone" }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", wrongType)
+            }.message!!.contains("地形ブロック種別"),
+        )
+
+        val wrongCoordinate = base.toMutableMap().also { it["terrain[0].x"] = "oops" }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", wrongCoordinate)
+            }.message!!.contains("地形 X 座標"),
+        )
+
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot(
+                    10L,
+                    "world",
+                    0L,
+                    false,
+                    false,
+                    emptyList(),
+                    emptyList(),
+                    listOf(
+                        TerrainBlockSnapshot(0, 63, 0, "STONE"),
+                        TerrainBlockSnapshot(0, 63, 0, "DIRT"),
+                    ),
+                )
+            }.message!!.contains("重複"),
+        )
+
+        val tooMany = (0..TerrainBlockSnapshot.MAX_PER_SNAPSHOT).map { x ->
+            TerrainBlockSnapshot(x, 63, 0, "STONE")
+        }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot(
+                    10L,
+                    "world",
+                    0L,
+                    false,
+                    false,
+                    emptyList(),
+                    emptyList(),
+                    tooMany,
+                )
+            }.message!!.contains("上限"),
+        )
+    }
 }

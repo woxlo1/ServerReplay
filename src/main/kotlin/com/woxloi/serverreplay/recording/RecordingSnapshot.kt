@@ -14,6 +14,9 @@ data class RecordingSnapshot(
     val players: List<PlayerSnapshot>,
     /** プレイヤー以外のエンティティ姿勢。旧形式には存在しないため既定は空。 */
     val entities: List<EntitySnapshot> = emptyList(),
+
+    /** 参加者周辺の初期地形パッチ。旧形式には存在しないため既定は空。 */
+    val terrain: List<TerrainBlockSnapshot> = emptyList(),
 ) {
     init {
         require(world.isNotBlank()) { "ワールド名は空にできません。" }
@@ -22,6 +25,12 @@ data class RecordingSnapshot(
         }
         require(entities.map { it.uuid }.toSet().size == entities.size) {
             "スナップショットに重複するエンティティ UUID があります。"
+        }
+        require(terrain.size <= TerrainBlockSnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットの地形ブロック数が上限を超えています: ${terrain.size}"
+        }
+        require(terrain.map { Triple(it.x, it.y, it.z) }.toSet().size == terrain.size) {
+            "スナップショットに重複する地形座標があります。"
         }
     }
 
@@ -58,6 +67,16 @@ data class RecordingSnapshot(
                 fields[prefix + FIELD_ENTITY_PITCH] = entity.pitch.toString()
             }
         }
+        if (terrain.isNotEmpty()) {
+            fields[FIELD_TERRAIN_COUNT] = terrain.size.toString()
+            terrain.forEachIndexed { index, block ->
+                val prefix = "terrain[$index]."
+                fields[prefix + FIELD_TERRAIN_X] = block.x.toString()
+                fields[prefix + FIELD_TERRAIN_Y] = block.y.toString()
+                fields[prefix + FIELD_TERRAIN_Z] = block.z.toString()
+                fields[prefix + FIELD_TERRAIN_TYPE] = block.type
+            }
+        }
         return fields
     }
 
@@ -84,6 +103,12 @@ data class RecordingSnapshot(
         private const val FIELD_ENTITY_Z = "z"
         private const val FIELD_ENTITY_YAW = "yaw"
         private const val FIELD_ENTITY_PITCH = "pitch"
+
+        private const val FIELD_TERRAIN_COUNT = "terrain_count"
+        private const val FIELD_TERRAIN_X = "x"
+        private const val FIELD_TERRAIN_Y = "y"
+        private const val FIELD_TERRAIN_Z = "z"
+        private const val FIELD_TERRAIN_TYPE = "type"
 
         /**
          * [toFields] で平坦化された追加情報からスナップショットを復元する。
@@ -172,7 +197,46 @@ data class RecordingSnapshot(
                 throw IllegalArgumentException("スナップショットのエンティティ数と実際の内容が一致しません。")
             }
 
-            return RecordingSnapshot(timestampNanos, world, timeTicks, raining, thundering, players, entities)
+            val terrainCountText = fields[FIELD_TERRAIN_COUNT]
+            val terrainCount = if (terrainCountText == null) {
+                0
+            } else {
+                terrainCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形ブロック数が不正です: $terrainCountText")
+            }
+            require(terrainCount in 0..TerrainBlockSnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットの地形ブロック数が不正です: $terrainCount"
+            }
+
+            val terrain = ArrayList<TerrainBlockSnapshot>(terrainCount)
+            repeat(terrainCount) { index ->
+                val prefix = "terrain[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットの地形情報が不足しています: $prefix$key")
+
+                val x = required(FIELD_TERRAIN_X).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形 X 座標が不正です: $prefix$FIELD_TERRAIN_X")
+                val y = required(FIELD_TERRAIN_Y).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形 Y 座標が不正です: $prefix$FIELD_TERRAIN_Y")
+                val z = required(FIELD_TERRAIN_Z).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形 Z 座標が不正です: $prefix$FIELD_TERRAIN_Z")
+                val type = required(FIELD_TERRAIN_TYPE)
+                terrain.add(TerrainBlockSnapshot(x, y, z, type))
+            }
+            if (fields.containsKey("terrain[$terrainCount].x")) {
+                throw IllegalArgumentException("スナップショットの地形ブロック数と実際の内容が一致しません。")
+            }
+
+            return RecordingSnapshot(
+                timestampNanos,
+                world,
+                timeTicks,
+                raining,
+                thundering,
+                players,
+                entities,
+                terrain,
+            )
         }
     }
 }
