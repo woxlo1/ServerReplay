@@ -46,7 +46,11 @@ class RecordingModule(
 
         val newManager = RecordingManager(config.recordingBufferCapacity)
         val session = newManager.start(SESSION_ID)
-        val newListener = RecordingListener(EventRecorder(session))
+        val newListener = RecordingListener(
+            EventRecorder(session),
+            plugin,
+            config.chatRecordingEnabled,
+        )
         plugin.server.pluginManager.registerEvents(newListener, plugin)
 
         val snapshotTask = SnapshotTask(
@@ -64,6 +68,7 @@ class RecordingModule(
         task = taskHandle
         logger.info(ConsoleMessages.recordingStarted(config.recordingBufferCapacity))
         logger.info(ConsoleMessages.snapshotCaptureStarted(config.snapshotIntervalTicks))
+        logger.info(ConsoleMessages.chatRecordingConfigured(config.chatRecordingEnabled))
 
         if (config.storageEnabled) {
             startStorage(session)

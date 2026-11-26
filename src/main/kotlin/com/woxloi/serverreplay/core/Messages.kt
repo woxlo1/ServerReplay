@@ -74,6 +74,10 @@ object Messages {
     fun replayPlaybackFailed(): String =
         withPrefix("リプレイの再生に失敗しました。コンソールを確認してください。")
 
+    /** 再生チャットの表示行。発言者と本文は検証済みの catalog 文字列だけを取る。 */
+    fun replayChatLine(player: String, message: String): String =
+        withPrefix("リプレイチャット [$player] $message")
+
     fun replayAlreadyPlaying(): String = withPrefix("リプレイはすでに再生中です。")
 
     fun replayLoadingInProgress(): String = withPrefix("リプレイを読み込み中です。")

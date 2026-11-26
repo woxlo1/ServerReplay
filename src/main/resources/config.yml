@@ -15,6 +15,9 @@ recording:
   # スナップショットの取得間隔（tick）。20 tick = 1 秒。
   # 既定は 100 tick（5 秒）。1 以上を指定します。
   snapshot-interval-ticks: 100
+  # true にするとチャット本文も記録します。プライバシー保護のためデフォルトは false です。
+  # 再生はリプレイ専用ワールドの参加者へ日本語の行として表示します。
+  chat-enabled: false
   # true にすると records/ 配下へ .srr ファイルを書き出します。デフォルトは false です。
   # 保存は記録が有効な場合のみ行われ、停止時にファイルを完成させます。
   storage-enabled: false
