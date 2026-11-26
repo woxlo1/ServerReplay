@@ -23,6 +23,9 @@ class SnapshotRecorderTest {
                     PlayerSnapshot("uuid-1", "Alice", 1.5, 64.0, -2.5, 90f, -10f),
                     PlayerSnapshot("uuid-2", "Bob", 0.0, 70.0, 0.0, 0f, 0f),
                 ),
+                entities = listOf(
+                    EntitySnapshot("uuid-cow", "COW", 2.0, 65.0, 3.0, 45f, 5f),
+                ),
             )
         )
 
@@ -40,6 +43,10 @@ class SnapshotRecorderTest {
         assertEquals("1.5", event.fields["players[0].x"])
         assertEquals("90.0", event.fields["players[0].yaw"])
         assertEquals("uuid-2", event.fields["players[1].uuid"])
+        assertEquals("1", event.fields["entity_count"])
+        assertEquals("uuid-cow", event.fields["entities[0].uuid"])
+        assertEquals("COW", event.fields["entities[0].type"])
+        assertEquals("65.0", event.fields["entities[0].y"])
     }
 
     @Test
