@@ -36,6 +36,13 @@ object ConsoleMessages {
 
     fun recordingStorageDisabled(): String = "記録ファイルへの保存は無効です。"
 
+    fun chatRecordingConfigured(enabled: Boolean): String =
+        "チャット本文の記録: ${if (enabled) "有効" else "無効"}。"
+
+    fun chatRecordingRejected(reason: String): String = "チャットの記録を拒否しました: $reason"
+
+    fun chatRecordingRejectedReason(): String = "チャット本文が不正です。"
+
     fun recordingStorageFlushed(path: String, events: Int): String =
         "記録を一時ファイルへフラッシュしました（イベント数: $events）: $path"
 
@@ -211,6 +218,24 @@ object ConsoleMessages {
 
     fun replayEntitySpawnFailed(worldName: String): String =
         "リプレイ専用ワールドへのエンティティ生成に失敗しました: $worldName"
+
+    fun replayChatInvalid(sequence: Long, reason: String): String =
+        "記録されたチャットが不正です（連番: $sequence）: $reason"
+
+    fun replayChatTooMany(count: Int, max: Int): String =
+        "チャットが上限を超えています（件数: $count / 上限: $max）。"
+
+    fun replayChatPlaybackFailed(reason: String): String =
+        "リプレイのチャット再生に失敗しました: $reason"
+
+    fun replayChatPlaybackApplied(worldName: String, count: Int): String =
+        "リプレイのチャットを表示しました: $worldName（送信: $count 回）"
+
+    fun replayChatPlaybackWrongThread(): String =
+        "リプレイのチャット再生はメインスレッドで実行する必要があります。"
+
+    fun replayChatSendFailed(worldName: String): String =
+        "リプレイ専用ワールドへのチャット送信に失敗しました: $worldName"
 
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 

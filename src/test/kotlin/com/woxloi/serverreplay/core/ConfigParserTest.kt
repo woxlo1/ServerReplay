@@ -95,6 +95,22 @@ class ConfigParserTest {
     }
 
     @Test
+    fun `チャット記録は既定で無効で明示的な有効化だけを受け付ける`() {
+        val default = ConfigParser.parse(emptyMap())
+        assertTrue(default is ConfigLoadResult.Success)
+        assertEquals(false, default.config.chatRecordingEnabled)
+
+        val enabled = ConfigParser.parse(mapOf("recording.chat-enabled" to true))
+        assertTrue(enabled is ConfigLoadResult.Success)
+        assertEquals(true, enabled.config.chatRecordingEnabled)
+
+        val invalid = ConfigParser.parse(mapOf("recording.chat-enabled" to "yes"))
+        assertTrue(invalid is ConfigLoadResult.Failure)
+        assertTrue(invalid.reason.contains("recording.chat-enabled"))
+        assertTrue(invalid.reason.contains("true または false"))
+    }
+
+    @Test
     fun `バッファ容量が 1 未満なら拒否する`() {
         listOf(0, -1).forEach { value ->
             val result = ConfigParser.parse(mapOf("recording.buffer-capacity" to value))

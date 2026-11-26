@@ -30,6 +30,9 @@ data class ServerReplayConfig(
 
     /** リプレイ開始時に Multiverse-Core の専用ワールドを使うか。デフォルトは false。 */
     val replayWorldEnabled: Boolean,
+
+    /** チャット本文を記録するか。プライバシー保護のため既定は false。 */
+    val chatRecordingEnabled: Boolean = false,
 )
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */
