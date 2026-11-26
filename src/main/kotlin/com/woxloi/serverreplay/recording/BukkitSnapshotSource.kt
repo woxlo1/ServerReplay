@@ -1,8 +1,11 @@
 package com.woxloi.serverreplay.recording
 
+import org.bukkit.Location
 import org.bukkit.Server
+import org.bukkit.World
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
+import kotlin.math.floor
 
 /**
  * Paper のサーバー状態からスナップショットを生成する取得元。
@@ -42,6 +45,7 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             .sortedBy { it.uuid }
             .take(EntitySnapshot.MAX_PER_SNAPSHOT)
             .toList()
+        val terrain = terrainPatch(terrainOrigin(world))
         return RecordingSnapshot(
             timestampNanos = System.nanoTime(),
             world = world.name,
@@ -50,7 +54,51 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             thundering = world.isThundering,
             players = players,
             entities = entities,
+            terrain = terrain,
         )
+    }
+
+    /** 参加者のうち UUID が最小のものを起点にし、いなければスポーン地点を使う。 */
+    private fun terrainOrigin(world: World): Location? {
+        val participant = server.onlinePlayers
+            .asSequence()
+            .filter { it.world.name == world.name }
+            .sortedBy { it.uniqueId.toString() }
+            .firstOrNull()
+        return try {
+            participant?.location ?: world.spawnLocation
+        } catch (_: RuntimeException) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
+    }
+
+    /** 足元の 8×8 を Y 一定の床面として取得し、個別失敗はスキップする。 */
+    private fun terrainPatch(origin: Location?): List<TerrainBlockSnapshot> {
+        if (origin == null) return emptyList()
+
+        val world = origin.world
+        val centerX = floor(origin.x).toInt()
+        val centerY = floor(origin.y).toInt()
+        val centerZ = floor(origin.z).toInt()
+        val half = TerrainBlockSnapshot.PATCH_SIZE / 2
+        val blocks = ArrayList<TerrainBlockSnapshot>(TerrainBlockSnapshot.MAX_PER_SNAPSHOT)
+        for (offsetX in -half until half) {
+            for (offsetZ in -half until half) {
+                val x = centerX + offsetX
+                val y = centerY - 1
+                val z = centerZ + offsetZ
+                try {
+                    blocks += TerrainBlockSnapshot(x, y, z, world.getBlockAt(x, y, z).type.name)
+                } catch (_: RuntimeException) {
+                    Unit
+                } catch (_: LinkageError) {
+                    Unit
+                }
+            }
+        }
+        return blocks
     }
 
     private fun entitySnapshot(
