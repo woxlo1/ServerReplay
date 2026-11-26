@@ -8,9 +8,11 @@ import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
+import org.bukkit.block.Container
 import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
+import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
 
@@ -297,6 +299,97 @@ class BukkitReplayPlaybackTarget(
         return ReplayPlaybackResult.Success(poses.size)
     }
 
+    /**
+     * コンテナの全スロットを記録内容へ置き換える。
+     *
+     * 書き込み前に種別とスロットを解決し、1 件でも不正なら何も変更しない。
+     * 途中で失敗した場合は、変更済みコンテナを書き込み前の内容へ戻す。
+     * NBT、アイテムメタデータ、カスタム名には触れない。
+     */
+    override fun applyContainers(
+        world: ReplayWorldId,
+        containers: List<ReplayContainerState>,
+    ): ReplayPlaybackResult {
+        if (!isPrimaryThread()) {
+            return ReplayPlaybackResult.Failure(ConsoleMessages.replayContainerPlaybackWrongThread())
+        }
+        if (containers.isEmpty()) return ReplayPlaybackResult.Success(0)
+
+        val targetWorld = findWorld(world)
+            ?: return ReplayPlaybackResult.Failure(
+                ConsoleMessages.replayPlaybackWorldMissing(world.worldName),
+            )
+
+        val resolved = ArrayList<ResolvedContainer>(containers.size)
+        for (container in containers) {
+            val position = container.position
+            if (!ReplayContainerPlaybackPlanner.isValidCoordinate(position) ||
+                !isWithinWorldBounds(targetWorld, position)
+            ) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayContainerPositionInvalid(position.x, position.y, position.z),
+                )
+            }
+
+            resolveExact(container.type)?.takeIf { it.isBlock }
+                ?: return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayContainerTypeInvalid(container.type),
+                )
+
+            val state = try {
+                targetWorld.getBlockAt(position.x, position.y, position.z).state
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            if (state !is Container) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayContainerTypeInvalid(container.type),
+                )
+            }
+
+            val items = ArrayList<Triple<Int, Material, Int>>(container.items.size)
+            for (item in container.items) {
+                val material = resolveExact(item.material)?.takeIf { it.isItem }
+                    ?: return ReplayPlaybackResult.Failure(
+                        ConsoleMessages.replayContainerMaterialNotItem(item.material),
+                    )
+                if (item.slot < 0 || item.slot >= state.inventory.size) {
+                    return ReplayPlaybackResult.Failure(
+                        ConsoleMessages.replayContainerSlotInvalid(item.slot),
+                    )
+                }
+                items += Triple(item.slot, material, item.amount)
+            }
+            resolved += ResolvedContainer(state, items.toList())
+        }
+
+        val written = ArrayList<PendingContainerWrite>(resolved.size)
+        for (container in resolved) {
+            try {
+                val previous = container.state.inventory.contents.map { it?.clone() }.toTypedArray()
+                written += PendingContainerWrite(container.state, previous)
+                container.state.inventory.clear()
+                for ((slot, material, amount) in container.items) {
+                    container.state.inventory.setItem(slot, ItemStack(material, amount))
+                }
+                container.state.update()
+            } catch (_: RuntimeException) {
+                rollbackContainers(written)
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayContainerWriteFailed(world.worldName),
+                )
+            } catch (_: LinkageError) {
+                rollbackContainers(written)
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayContainerWriteFailed(world.worldName),
+                )
+            }
+        }
+        return ReplayPlaybackResult.Success(resolved.size)
+    }
+
     override fun applyChat(
         world: ReplayWorldId,
         messages: List<ReplayChatMessage>,
@@ -420,6 +513,29 @@ class BukkitReplayPlaybackTarget(
         val block: Block,
         val previous: Material,
     )
+
+    private data class ResolvedContainer(
+        val state: Container,
+        val items: List<Triple<Int, Material, Int>>,
+    )
+
+    private data class PendingContainerWrite(
+        val state: Container,
+        val previous: Array<ItemStack?>,
+    )
+
+    private fun rollbackContainers(writes: List<PendingContainerWrite>) {
+        for (write in writes.asReversed()) {
+            try {
+                write.state.inventory.setContents(write.previous)
+                write.state.update()
+            } catch (_: RuntimeException) {
+                // 専用ワールドは失敗時に削除されるため、ここでは復元失敗を伝播させない。
+            } catch (_: LinkageError) {
+                Unit
+            }
+        }
+    }
 
     private data class PendingEntityPose(
         val entity: Entity,
