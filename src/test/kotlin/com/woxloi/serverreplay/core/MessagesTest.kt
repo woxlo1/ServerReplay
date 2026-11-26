@@ -50,6 +50,25 @@ class MessagesTest {
     }
 
     @Test
+    fun `デバッグのプレイヤー向けメッセージは日本語で共通プレフィックスを持つ`() {
+        val header = Messages.debugInspectionHeader("server_01.srr", 1500L)
+        val event = Messages.debugCurrentEvent(3L, "PLAYER_CHAT", "world")
+
+        assertTrue(header.startsWith(ServerReplayPrefix.LEGACY))
+        assertTrue(header.contains("server_01.srr"))
+        assertTrue(header.contains("1500ms"))
+        assertTrue(event.contains("#3 PLAYER_CHAT / world"))
+        assertTrue(Messages.debugNoCurrentEvent().contains("なし"))
+        assertTrue(Messages.debugProjectedState(2, 100L).contains("参加者 2 人"))
+        assertTrue(Messages.debugNoProjectedState().contains("なし"))
+        assertTrue(Messages.debugMatchedBreakpoints(1).contains("1 件"))
+        assertTrue(Messages.debugInvalidArgument("理由").contains("理由"))
+        assertTrue(Messages.debugLoadFailed().contains("読み込めませんでした"))
+        assertTrue(Messages.debugPathRejected().contains("指定できません"))
+        assertTrue(Messages.debugUnavailable().contains("利用できません"))
+    }
+
+    @Test
     fun `リプレイのコンソール向けメッセージは日本語で色コードを含まない`() {
         val messages = listOf(
             ConsoleMessages.replayDisabled(),

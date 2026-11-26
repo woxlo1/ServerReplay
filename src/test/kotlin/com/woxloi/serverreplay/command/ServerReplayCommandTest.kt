@@ -25,7 +25,22 @@ class ServerReplayCommandTest {
         assertTrue(result)
         assertEquals(Messages.helpHeader(), messages.firstOrNull())
         assertTrue(messages.any { it.contains("/serverreplay help") })
+        assertTrue(messages.any { it.contains("/serverreplay debug") })
         assertEquals(Messages.helpFooter(), messages.lastOrNull())
+    }
+
+    @Test
+    fun `debug サブコマンドの権限チェックを呼び出す`() {
+        val messages = mutableListOf<String>()
+        val result = newCommand().onCommand(
+            deniedSender(messages),
+            FakeCommand(),
+            "sr",
+            arrayOf("debug", "server.srr", "10"),
+        )
+
+        assertTrue(result)
+        assertTrue(messages.any { it.contains("権限") })
     }
 
     private fun newCommand(): ServerReplayCommand {
@@ -59,6 +74,28 @@ class ServerReplayCommandTest {
                 }
 
                 "hasPermission" -> true
+                "getName" -> "tester"
+                else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
+            }
+        }
+        return Proxy.newProxyInstance(
+            CommandSender::class.java.classLoader,
+            arrayOf(CommandSender::class.java),
+            handler,
+        ) as CommandSender
+    }
+
+    private fun deniedSender(messages: MutableList<String>): CommandSender {
+        val handler = InvocationHandler { _, method, args ->
+            when (method.name) {
+                "sendMessage" -> {
+                    val value = args?.firstOrNull()
+                    if (value is String) messages += value
+                    if (value is Array<*>) messages += value.filterIsInstance<String>()
+                    null
+                }
+
+                "hasPermission" -> false
                 "getName" -> "tester"
                 else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
             }

@@ -17,6 +17,7 @@ class ServerReplayCommand(
     replayService: ReplayOperations?,
     logger: PluginLogger,
     version: String,
+    debugSource: DebugSessionSource? = null,
 ) : CommandExecutor, TabCompleter {
 
     private val environment = CommandEnvironment(version, configManager, moduleManager, replayService)
@@ -26,8 +27,9 @@ class ServerReplayCommand(
         val reload = ReloadSubcommand(logger)
         val status = StatusSubcommand()
         val replay = ReplaySubcommand(replayService)
+        val debug = DebugSubcommand(debugSource)
         // Help は registry の構築結果を参照するため、遅延取得で循環を解消する。
-        registry = SubcommandRegistry(listOf(HelpSubcommand { registry }, reload, status, replay))
+        registry = SubcommandRegistry(listOf(HelpSubcommand { registry }, reload, status, replay, debug))
     }
 
     override fun onCommand(
