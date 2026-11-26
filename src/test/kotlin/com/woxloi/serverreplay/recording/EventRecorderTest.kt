@@ -2,6 +2,8 @@ package com.woxloi.serverreplay.recording
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /** EventRecorder が変換した内容を確認する。Bukkit は使用しない。 */
 class EventRecorderTest {
@@ -44,6 +46,43 @@ class EventRecorderTest {
         assertEquals("-2", events[0].fields["y"])
         assertEquals("3", events[0].fields["z"])
         assertEquals("DIRT", events[1].fields["block_type"])
+    }
+
+    @Test
+    fun `チャット本文を発言者とワールドとともに記録する`() {
+        val session = startedSession(RecordingBuffer(8))
+        val recorder = EventRecorder(session)
+
+        recorder.playerChat("Alice", "world", "こんにちは #42")
+
+        val event = session.drain(10).single()
+        assertEquals(EventRecorder.TYPE_PLAYER_CHAT, event.type)
+        assertEquals("world", event.world)
+        assertEquals("Alice", event.fields["player"])
+        assertEquals("こんにちは #42", event.fields["message"])
+        assertEquals(42L, event.timestampNanos)
+    }
+
+    @Test
+    fun `不正なチャットは記録しない`() {
+        val session = startedSession(RecordingBuffer(8))
+        val recorder = EventRecorder(session)
+
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerChat("Alice", "world", "改行\n混入")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerChat("Alice", "world", "   ")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerChat("Alice", "world", "a".repeat(EventRecorder.MAX_MESSAGE_LENGTH + 1))
+        }
+        recorder.playerChat("Alice", "world", "正常")
+
+        val events = session.drain(10)
+        assertEquals(listOf(0L), events.map { it.sequence })
+        assertEquals("正常", events.single().fields["message"])
+        assertTrue(events.single().fields.keys.all { it == "player" || it == "message" })
     }
 
     @Test
