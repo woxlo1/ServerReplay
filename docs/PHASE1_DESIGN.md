@@ -69,11 +69,13 @@ Bukkit API の参照は main スレッドで行い、非同期側へは不変デ
 
 | コンポーネント | 責務 |
 |---|---|
-| `EventRecorder` | Bukkit 非依存の変換層。参加・退出・ブロック破壊・ブロック設置を不変データへ変換する |
-| `RecordingListener` | Bukkit のイベントを受け取り `EventRecorder` へ渡す。`MONITOR` 優先度、ブロック操作はキャンセル済みを無視 |
+| `EventRecorder` | Bukkit 非依存の変換層。参加・退出・ブロック破壊・ブロック設置と opt-in のチャット本文を不変データへ変換する |
+| `RecordingListener` | Bukkit のイベントを受け取り `EventRecorder` へ渡す。`MONITOR` 優先度、ブロック操作とチャットはキャンセル済みを無視 |
 | `RecordingModule` | `recording.enabled` が true のときだけセッションとリスナーを開始し、停止時に登録を解除する |
 
-チャット本文はプライバシー保護のため、プレイヤー移動は高頻度のため対象外です。
+チャット本文は `recording.chat-enabled: true` のときだけ記録します。既定は無効です。
+非同期チャットイベントからは不変な文字列だけを取り出し、main スレッドで記録します。
+プレイヤー移動は高頻度のため対象外です。
 
 ## スナップショットスライス（実装済み）
 

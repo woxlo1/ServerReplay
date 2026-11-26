@@ -61,6 +61,23 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 バイオーム、全チャンクの地形は記録しません。詳細は
 [初期地形再生設計](PHASE2_INITIAL_TERRAIN_DESIGN.md) を参照してください。
 
+### `PLAYER_CHAT` イベント（v1 互換・opt-in）
+
+`recording.chat-enabled: true` のときだけ、次のイベントを記録する。
+`RecordingFormat.VERSION` は `1` のままである。
+
+| 項目 | 内容 |
+|---|---|
+| `type` | `PLAYER_CHAT` |
+| `world` | 発言時のワールド名 |
+| `fields.player` | 発言者名（1..64 文字、制御文字なし） |
+| `fields.message` | 本文（1..256 文字、制御文字なし） |
+
+旧レコードに `PLAYER_CHAT` が無くても読み込みは変わらない。再生側は対象ワールドの
+チャットだけを 1 フレーム最大 32 件まで表示し、欠落・余分なフィールド、空文字、
+制御文字、上限超過は拒否する。詳細は
+[チャット記録・再生設計](PHASE2_CHAT_PLAYBACK_DESIGN.md) を参照してください。
+
 ### このスライスで実装しないもの
 
 - Zstandard 圧縮（現状は未圧縮のまま保存）
