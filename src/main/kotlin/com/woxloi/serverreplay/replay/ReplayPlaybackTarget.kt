@@ -1,7 +1,7 @@
 package com.woxloi.serverreplay.replay
 
 /**
- * リプレイ専用ワールドへブロック変更、コンテナ初期状態、看板初期状態、プレイヤー姿勢、エンティティ姿勢、チャットを適用する port。
+ * リプレイ専用ワールドへブロック変更、コンテナ初期状態と変更、看板初期状態、プレイヤー姿勢、エンティティ姿勢、チャットを適用する port。
  *
  * Bukkit や Multiverse-Core の型を含めず、service と server-free テストが
  * 同じ契約を使えるようにする。書き込み先は [ReplayWorldId] で指定し、
@@ -18,6 +18,15 @@ interface ReplayPlaybackTarget {
      */
     fun applyContainers(world: ReplayWorldId, containers: List<ReplayContainerState>): ReplayPlaybackResult =
         ReplayPlaybackResult.Success(0)
+
+    /**
+     * 検証済みのコンテナ変更を専用ワールドへ適用する。
+     * 座標ごとの最新内容で全スロットを置き換え、既定では何もしない。
+     */
+    fun applyContainerChanges(
+        world: ReplayWorldId,
+        changes: List<ReplayContainerState>,
+    ): ReplayPlaybackResult = ReplayPlaybackResult.Success(0)
 
     /**
      * 検証済みの看板初期状態を専用ワールドへ適用する。

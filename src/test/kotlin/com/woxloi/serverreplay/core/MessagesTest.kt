@@ -31,6 +31,8 @@ class MessagesTest {
         assertFalse(ConsoleMessages.recordingStopped().contains("§"))
         assertFalse(ConsoleMessages.snapshotCaptureStarted(100).contains("§"))
         assertFalse(ConsoleMessages.snapshotCaptureStopped().contains("§"))
+        assertFalse(ConsoleMessages.containerRecordingRejected("理由").contains("§"))
+        assertTrue(ConsoleMessages.containerRecordingRejected("理由").contains("理由"))
     }
 
     @Test
@@ -77,6 +79,8 @@ class MessagesTest {
             ConsoleMessages.replayWorldExitFailed("replay_mcid_world", "理由"),
             ConsoleMessages.replayWorldDeleted("replay_mcid_world"),
             ConsoleMessages.replayWorldDeleteFailed("replay_mcid_world", "理由"),
+            ConsoleMessages.replayContainerChangePlaybackFailed("理由"),
+            ConsoleMessages.replayContainerChangePlaybackApplied("replay_mcid_world", 3),
         )
 
         messages.forEach { message ->
