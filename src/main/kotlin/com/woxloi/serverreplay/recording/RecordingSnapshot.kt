@@ -1,7 +1,7 @@
 package com.woxloi.serverreplay.recording
 
 /**
- * ある時点のワールド状態とプレイヤー姿勢をまとめた不変データ。
+ * ある時点のワールド状態、プレイヤー姿勢、エンティティ姿勢をまとめた不変データ。
  *
  * Bukkit に依存しないため、変換結果をサーバーなしで検証できる。
  */
@@ -12,9 +12,17 @@ data class RecordingSnapshot(
     val raining: Boolean,
     val thundering: Boolean,
     val players: List<PlayerSnapshot>,
+    /** プレイヤー以外のエンティティ姿勢。旧形式には存在しないため既定は空。 */
+    val entities: List<EntitySnapshot> = emptyList(),
 ) {
     init {
         require(world.isNotBlank()) { "ワールド名は空にできません。" }
+        require(entities.size <= EntitySnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットのエンティティ数が上限を超えています: ${entities.size}"
+        }
+        require(entities.map { it.uuid }.toSet().size == entities.size) {
+            "スナップショットに重複するエンティティ UUID があります。"
+        }
     }
 
     /** 既存の [RecordingEvent.fields] へ格納できる平坦なマップへ変換する。 */
@@ -36,6 +44,20 @@ data class RecordingSnapshot(
             fields[prefix + FIELD_PLAYER_YAW] = player.yaw.toString()
             fields[prefix + FIELD_PLAYER_PITCH] = player.pitch.toString()
         }
+        // 旧 v1 スナップショットと同じ fields を保つため、空ならキーを追加しない。
+        if (entities.isNotEmpty()) {
+            fields[FIELD_ENTITY_COUNT] = entities.size.toString()
+            entities.forEachIndexed { index, entity ->
+                val prefix = "entities[$index]."
+                fields[prefix + FIELD_ENTITY_UUID] = entity.uuid
+                fields[prefix + FIELD_ENTITY_TYPE] = entity.type
+                fields[prefix + FIELD_ENTITY_X] = entity.x.toString()
+                fields[prefix + FIELD_ENTITY_Y] = entity.y.toString()
+                fields[prefix + FIELD_ENTITY_Z] = entity.z.toString()
+                fields[prefix + FIELD_ENTITY_YAW] = entity.yaw.toString()
+                fields[prefix + FIELD_ENTITY_PITCH] = entity.pitch.toString()
+            }
+        }
         return fields
     }
 
@@ -53,6 +75,15 @@ data class RecordingSnapshot(
         private const val FIELD_PLAYER_Z = "z"
         private const val FIELD_PLAYER_YAW = "yaw"
         private const val FIELD_PLAYER_PITCH = "pitch"
+
+        private const val FIELD_ENTITY_COUNT = "entity_count"
+        private const val FIELD_ENTITY_UUID = "uuid"
+        private const val FIELD_ENTITY_TYPE = "type"
+        private const val FIELD_ENTITY_X = "x"
+        private const val FIELD_ENTITY_Y = "y"
+        private const val FIELD_ENTITY_Z = "z"
+        private const val FIELD_ENTITY_YAW = "yaw"
+        private const val FIELD_ENTITY_PITCH = "pitch"
 
         /**
          * [toFields] で平坦化された追加情報からスナップショットを復元する。
@@ -105,7 +136,43 @@ data class RecordingSnapshot(
             if (fields.containsKey("players[$playerCount].uuid")) {
                 throw IllegalArgumentException("スナップショットのプレイヤー数と実際の内容が一致しません。")
             }
-            return RecordingSnapshot(timestampNanos, world, timeTicks, raining, thundering, players)
+
+            val entityCountText = fields[FIELD_ENTITY_COUNT]
+            val entityCount = if (entityCountText == null) {
+                0
+            } else {
+                entityCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ数が不正です: $entityCountText")
+            }
+            require(entityCount in 0..EntitySnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットのエンティティ数が不正です: $entityCount"
+            }
+
+            val entities = ArrayList<EntitySnapshot>(entityCount)
+            repeat(entityCount) { index ->
+                val prefix = "entities[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ情報が不足しています: $prefix$key")
+
+                val uuid = required(FIELD_ENTITY_UUID)
+                val type = required(FIELD_ENTITY_TYPE)
+                val x = required(FIELD_ENTITY_X).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ X 座標が不正です: $prefix$FIELD_ENTITY_X")
+                val y = required(FIELD_ENTITY_Y).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ Y 座標が不正です: $prefix$FIELD_ENTITY_Y")
+                val z = required(FIELD_ENTITY_Z).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ Z 座標が不正です: $prefix$FIELD_ENTITY_Z")
+                val yaw = required(FIELD_ENTITY_YAW).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティヨーが不正です: $prefix$FIELD_ENTITY_YAW")
+                val pitch = required(FIELD_ENTITY_PITCH).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティピッチが不正です: $prefix$FIELD_ENTITY_PITCH")
+                entities.add(EntitySnapshot(uuid, type, x, y, z, yaw, pitch))
+            }
+            if (fields.containsKey("entities[$entityCount].uuid")) {
+                throw IllegalArgumentException("スナップショットのエンティティ数と実際の内容が一致しません。")
+            }
+
+            return RecordingSnapshot(timestampNanos, world, timeTicks, raining, thundering, players, entities)
         }
     }
 }
