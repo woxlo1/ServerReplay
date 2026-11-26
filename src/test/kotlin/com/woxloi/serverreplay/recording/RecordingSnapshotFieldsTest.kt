@@ -391,4 +391,83 @@ class RecordingSnapshotFieldsTest {
             }.message!!.contains("重複"),
         )
     }
+
+    @Test
+    fun `看板の行を往復できる`() {
+        val snapshot = RecordingSnapshot(
+            10L,
+            "world",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            listOf(
+                SignSnapshot(
+                    1, 64, -2, "OAK_SIGN",
+                    listOf("first", "", "third", "fourth"),
+                ),
+            ),
+        )
+
+        val fields = snapshot.toFields()
+        assertEquals("1", fields["sign_count"])
+        assertEquals("OAK_SIGN", fields["signs[0].type"])
+        assertEquals("first", fields["signs[0].lines[0]"])
+        assertEquals("fourth", fields["signs[0].lines[3]"])
+        assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
+    }
+
+    @Test
+    fun `看板のない旧フィールドは空として復元する`() {
+        val fields = RecordingSnapshot(10L, "world", 0L, false, false, emptyList()).toFields()
+
+        assertFalse(fields.containsKey("sign_count"))
+        assertTrue(RecordingSnapshot.fromFields("world", fields)!!.signs.isEmpty())
+    }
+
+    @Test
+    fun `不正な看板情報は拒否する`() {
+        val base = RecordingSnapshot(
+            10L,
+            "world",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            listOf(SignSnapshot(1, 64, 2, "OAK_SIGN", listOf("hello"))),
+        ).toFields()
+
+        val wrongCount = base.toMutableMap().also { it["sign_count"] = "oops" }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", wrongCount)
+            }.message!!.contains("看板数"),
+        )
+
+        val missingLine = base.toMutableMap().also { it.remove("signs[0].lines[0]") }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", missingLine)
+            }.message!!.contains("不足"),
+        )
+
+        val control = base.toMutableMap().also { it["signs[0].lines[0]"] = "bad\nline" }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", control)
+            }.message!!.contains("行目"),
+        )
+
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                SignSnapshot(1, 64, 2, "OAK_SIGN", List(SignSnapshot.MAX_LINES + 1) { "x" })
+            }.message!!.contains("行数"),
+        )
+    }
 }
