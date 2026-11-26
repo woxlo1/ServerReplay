@@ -1,6 +1,7 @@
 package com.woxloi.serverreplay
 
 import com.woxloi.serverreplay.command.CommandModule
+import com.woxloi.serverreplay.command.ReplayFileDebugSessionSource
 import com.woxloi.serverreplay.core.ConfigManager
 import com.woxloi.serverreplay.core.ConsoleMessages
 import com.woxloi.serverreplay.core.ConfigurationModule
@@ -36,10 +37,11 @@ class ServerReplay : JavaPlugin() {
         modules = manager
 
         var lastLoggedNanos = -1L
+        val recordsDirectory = File(dataFolder, RECORD_DIRECTORY)
         val replayService = ReplayService(
             scheduler = BukkitReplayScheduler(this),
             configProvider = { configManager.current() },
-            recordsDirectory = File(dataFolder, RECORD_DIRECTORY),
+            recordsDirectory = recordsDirectory,
             clock = { System.nanoTime() },
             logger = logger,
             worldGateway = MultiverseReplayWorldGateway(this, server.pluginManager),
@@ -63,7 +65,16 @@ class ServerReplay : JavaPlugin() {
         manager.register(ConfigurationModule(configManager, logger))
         manager.register(RecordingModule(this, configManager, logger))
         manager.register(ReplayModule(replayService, configManager::current, logger))
-        manager.register(CommandModule(this, configManager, manager, replayService, logger))
+        manager.register(
+            CommandModule(
+                this,
+                configManager,
+                manager,
+                replayService,
+                logger,
+                ReplayFileDebugSessionSource(recordsDirectory.toPath()),
+            ),
+        )
 
         logger.info(ConsoleMessages.enabling())
         if (!manager.initializeAll()) {

@@ -100,6 +100,29 @@ object Messages {
 
     fun replaySeekFailed(): String = withPrefix("再生時刻を変更できませんでした。")
 
+    fun debugUnavailable(): String = withPrefix("デバッグ機能を利用できません。")
+
+    fun debugLoadFailed(): String = withPrefix("デバッグ対象のリプレイを読み込めませんでした。")
+
+    fun debugPathRejected(): String = withPrefix("デバッグ対象のファイルを指定できません。")
+
+    fun debugInvalidArgument(reason: String): String = withPrefix("デバッグの引数が不正です: $reason")
+
+    fun debugInspectionHeader(fileName: String, millis: Long): String =
+        withPrefix("デバッグ検査 [$fileName] ${millis}ms")
+
+    fun debugCurrentEvent(sequence: Long, type: String, world: String?): String =
+        withPrefix("現在イベント: #$sequence $type / ${world ?: "ワールドなし"}")
+
+    fun debugNoCurrentEvent(): String = withPrefix("現在イベント: なし")
+
+    fun debugProjectedState(playerCount: Int, snapshotMillis: Long): String =
+        withPrefix("投影状態: 参加者 ${playerCount} 人 / スナップショット ${snapshotMillis}ms")
+
+    fun debugNoProjectedState(): String = withPrefix("投影状態: なし")
+
+    fun debugMatchedBreakpoints(count: Int): String = withPrefix("一致ブレークポイント: $count 件")
+
     private fun replayStateLabel(state: ReplayState): String = when (state) {
         ReplayState.IDLE -> "未再生"
         ReplayState.PLAYING -> "再生中"
