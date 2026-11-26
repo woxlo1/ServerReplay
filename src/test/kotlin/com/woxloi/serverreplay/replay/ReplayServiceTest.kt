@@ -9,6 +9,7 @@ import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.RecordingSnapshot
+import com.woxloi.serverreplay.recording.SignSnapshot
 import com.woxloi.serverreplay.recording.SnapshotRecorder
 import com.woxloi.serverreplay.recording.format.RecordingFileWriter
 import org.junit.jupiter.api.io.TempDir
@@ -555,6 +556,52 @@ class ReplayServiceTest {
     }
 
     @Test
+    fun `記録された看板を専用ワールドの target へ渡す`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val target = FakePlaybackTarget()
+        writeReplayWithSign("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            playbackTarget = target,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        now = 110L
+        scheduler.runRepeatingOnce()
+
+        assertEquals(listOf("applySigns:replay_server_world:1"), target.signCalls)
+        assertTrue(service.statusMessage().contains("再生中"))
+    }
+
+    @Test
+    fun `看板 target の適用失敗で停止しワールドを削除する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        val target = FakePlaybackTarget(
+            applySignsResult = ReplayPlaybackResult.Failure("書き込み拒否"),
+        )
+        writeReplayWithSign("server.srr")
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            gateway = gateway,
+            playbackTarget = target,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        now = 110L
+        scheduler.runRepeatingOnce()
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
+    }
+
+    @Test
     fun `参加者のスナップショット姿勢をプレイヤー target へ渡す`() {
         var now = 100L
         val scheduler = FakeScheduler()
@@ -1049,6 +1096,43 @@ class ReplayServiceTest {
         }
     }
 
+    private fun writeReplayWithSign(name: String) {
+        val snapshot = RecordingSnapshot(
+            100L,
+            "smoke",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            listOf(SignSnapshot(1, 64, 2, "OAK_SIGN", listOf("hello", "world"))),
+        )
+        File(records(), name).outputStream().use { output ->
+            RecordingFileWriter(output, "server", 100L).use { writer ->
+                writer.write(
+                    RecordingEvent(
+                        sequence = 0L,
+                        timestampNanos = 100L,
+                        type = SnapshotRecorder.TYPE_SNAPSHOT,
+                        world = snapshot.world,
+                        fields = snapshot.toFields(),
+                    ),
+                )
+                writer.write(
+                    RecordingEvent(
+                        sequence = 1L,
+                        timestampNanos = 200L,
+                        type = EventRecorder.TYPE_PLAYER_JOIN,
+                        world = snapshot.world,
+                        fields = mapOf(EventRecorder.FIELD_PLAYER to "Later"),
+                    ),
+                )
+            }
+        }
+    }
+
     private fun testLogger(): PluginLogger =
         PluginLogger(Logger.getLogger("serverreplay-service-test-${System.nanoTime()}"))
 
@@ -1179,6 +1263,7 @@ class ReplayServiceTest {
         private val applyPlayersResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
         private val applyEntitiesResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
         private val applyContainersResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
+        private val applySignsResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
         private val applyChatResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
         private val resetResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
     ) : ReplayPlaybackTarget {
@@ -1186,6 +1271,7 @@ class ReplayServiceTest {
         val playerCalls = mutableListOf<String>()
         val entityCalls = mutableListOf<String>()
         val containerCalls = mutableListOf<String>()
+        val signCalls = mutableListOf<String>()
         val chatCalls = mutableListOf<String>()
 
         override fun apply(world: ReplayWorldId, changes: List<ReplayBlockChange>): ReplayPlaybackResult {
@@ -1230,6 +1316,18 @@ class ReplayServiceTest {
                 ReplayPlaybackResult.Success(containers.size)
             } else {
                 applyContainersResult
+            }
+        }
+
+        override fun applySigns(
+            world: ReplayWorldId,
+            signs: List<ReplaySignState>,
+        ): ReplayPlaybackResult {
+            signCalls += "applySigns:${world.worldName}:${signs.size}"
+            return if (applySignsResult is ReplayPlaybackResult.Success) {
+                ReplayPlaybackResult.Success(signs.size)
+            } else {
+                applySignsResult
             }
         }
 

@@ -9,6 +9,7 @@ import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.Container
+import org.bukkit.block.Sign
 import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
@@ -388,6 +389,101 @@ class BukkitReplayPlaybackTarget(
             }
         }
         return ReplayPlaybackResult.Success(resolved.size)
+    }
+
+    /**
+     * 看板の 4 行を記録内容へ置き換える。
+     *
+     * NBT、テキスト装飾、裏面には触れない。書き込み前に種別と行を解決し、
+     * 1 件でも不正なら何も変更しない。途中失敗時は変更済み看板を元に戻す。
+     */
+    @Suppress("DEPRECATION")
+    override fun applySigns(
+        world: ReplayWorldId,
+        signs: List<ReplaySignState>,
+    ): ReplayPlaybackResult {
+        if (!isPrimaryThread()) {
+            return ReplayPlaybackResult.Failure(ConsoleMessages.replaySignPlaybackWrongThread())
+        }
+        if (signs.isEmpty()) return ReplayPlaybackResult.Success(0)
+
+        val targetWorld = findWorld(world)
+            ?: return ReplayPlaybackResult.Failure(
+                ConsoleMessages.replayPlaybackWorldMissing(world.worldName),
+            )
+
+        val resolved = ArrayList<Pair<Sign, List<String>>>(signs.size)
+        for (sign in signs) {
+            val position = sign.position
+            if (!ReplaySignPlaybackPlanner.isValidCoordinate(position) ||
+                !isWithinWorldBounds(targetWorld, position)
+            ) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replaySignPositionInvalid(position.x, position.y, position.z),
+                )
+            }
+            resolveExact(sign.type)?.takeIf { it.isBlock }
+                ?: return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replaySignTypeInvalid(sign.type),
+                )
+            val state = try {
+                targetWorld.getBlockAt(position.x, position.y, position.z).state
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            if (state !is Sign) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replaySignTypeInvalid(sign.type),
+                )
+            }
+            if (sign.lines.size > 4 ||
+                sign.lines.any { it.length > 128 || it.any { char -> char.isISOControl() } }
+            ) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replaySignInvalid(),
+                )
+            }
+            resolved += state to sign.lines.toList()
+        }
+
+        val written = ArrayList<Pair<Sign, List<String>>>()
+        for ((state, lines) in resolved) {
+            try {
+                val previous = (0 until 4).map { index -> state.getLine(index) }
+                written += state to previous
+                for (index in 0 until 4) {
+                    state.setLine(index, lines.getOrElse(index) { "" })
+                }
+                state.update()
+            } catch (_: RuntimeException) {
+                rollbackSigns(written)
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replaySignWriteFailed(world.worldName),
+                )
+            } catch (_: LinkageError) {
+                rollbackSigns(written)
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replaySignWriteFailed(world.worldName),
+                )
+            }
+        }
+        return ReplayPlaybackResult.Success(resolved.size)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun rollbackSigns(writes: List<Pair<Sign, List<String>>>) {
+        for ((state, previous) in writes.asReversed()) {
+            try {
+                previous.forEachIndexed { index, line -> state.setLine(index, line) }
+                state.update()
+            } catch (_: RuntimeException) {
+                // 専用ワールドは失敗時に削除されるため、ここでは復元失敗を伝播させない。
+            } catch (_: LinkageError) {
+                Unit
+            }
+        }
     }
 
     override fun applyChat(

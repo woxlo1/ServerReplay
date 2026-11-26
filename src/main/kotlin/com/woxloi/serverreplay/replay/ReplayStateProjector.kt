@@ -6,6 +6,7 @@ import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.RecordingSnapshot
+import com.woxloi.serverreplay.recording.SignSnapshot
 import com.woxloi.serverreplay.recording.SnapshotRecorder
 import com.woxloi.serverreplay.recording.TerrainBlockSnapshot
 
@@ -48,6 +49,11 @@ object ReplayStateProjector {
             containers[positionOf(container)] = containerState(container)
         }
 
+        val signs = LinkedHashMap<ReplayBlockPosition, ReplaySignState>()
+        snapshot.signs.forEach { sign ->
+            signs[positionOf(sign)] = signState(sign)
+        }
+
         val blocks = LinkedHashMap<ReplayBlockPosition, String?>()
         var applied = 0
         var ignored = 0
@@ -88,8 +94,9 @@ object ReplayStateProjector {
             }
         }
 
-        // 同じ座標にブロック変更イベントがあれば、初期コンテナの適用は外す。
+        // 同じ座標にブロック変更イベントがあれば、初期コンテナと看板の適用は外す。
         containers.entries.removeAll { it.key in blocks }
+        signs.entries.removeAll { it.key in blocks }
 
         return ReplayProjectedState(
             snapshotTimestampNanos = snapshot.timestampNanos,
@@ -105,6 +112,7 @@ object ReplayStateProjector {
             ignoredEventCount = ignored,
             initialTerrain = terrain.toMap(),
             initialContainers = containers.values.toList(),
+            initialSigns = signs.values.toList(),
         )
     }
 
@@ -158,6 +166,18 @@ object ReplayStateProjector {
         items = container.items.map { item ->
             ReplayContainerItem(slot = item.slot, material = item.material, amount = item.amount)
         },
+    )
+
+    private fun positionOf(sign: SignSnapshot): ReplayBlockPosition = ReplayBlockPosition(
+        x = sign.x,
+        y = sign.y,
+        z = sign.z,
+    )
+
+    private fun signState(sign: SignSnapshot): ReplaySignState = ReplaySignState(
+        position = positionOf(sign),
+        type = sign.type,
+        lines = sign.lines.toList(),
     )
 
     private fun position(event: RecordingEvent): ReplayBlockPosition = ReplayBlockPosition(

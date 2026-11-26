@@ -7,6 +7,7 @@ import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.RecordingSnapshot
+import com.woxloi.serverreplay.recording.SignSnapshot
 import com.woxloi.serverreplay.recording.SnapshotRecorder
 import com.woxloi.serverreplay.recording.TerrainBlockSnapshot
 import kotlin.test.Test
@@ -277,6 +278,36 @@ class ReplayStateProjectorTest {
         assertEquals("STONE", state.blockChanges[ReplayBlockPosition(1, 63, 2)])
     }
 
+    @Test
+    fun `スナップショットの看板初期状態を保持する`() {
+        val state = ReplayStateProjector.project(
+            snapshot(
+                signs = listOf(
+                    SignSnapshot(1, 64, -2, "OAK_SIGN", listOf("first", "", "third", "fourth")),
+                ),
+            ),
+            emptyList(),
+        )
+
+        assertEquals(1, state.initialSigns.size)
+        assertEquals(ReplayBlockPosition(1, 64, -2), state.initialSigns.single().position)
+        assertEquals("OAK_SIGN", state.initialSigns.single().type)
+        assertEquals(listOf("first", "", "third", "fourth"), state.initialSigns.single().lines)
+    }
+
+    @Test
+    fun `同じ座標のブロック変更は看板初期状態から外す`() {
+        val state = ReplayStateProjector.project(
+            snapshot(
+                signs = listOf(SignSnapshot(1, 64, 2, "OAK_SIGN", listOf("hello"))),
+            ),
+            listOf(place(1L, 20L, "STONE", 1, 64, 2)),
+        )
+
+        assertTrue(state.initialSigns.isEmpty())
+        assertEquals("STONE", state.blockChanges[ReplayBlockPosition(1, 64, 2)])
+    }
+
     private fun player(name: String) = PlayerSnapshot(
         uuid = "uuid-$name",
         name = name,
@@ -292,7 +323,8 @@ class ReplayStateProjectorTest {
         entities: List<EntitySnapshot> = emptyList(),
         terrain: List<TerrainBlockSnapshot> = emptyList(),
         containers: List<ContainerSnapshot> = emptyList(),
-    ) = RecordingSnapshot(10L, "world", 100L, true, false, players, entities, terrain, containers)
+        signs: List<SignSnapshot> = emptyList(),
+    ) = RecordingSnapshot(10L, "world", 100L, true, false, players, entities, terrain, containers, signs)
 
     private fun join(
         sequence: Long,
