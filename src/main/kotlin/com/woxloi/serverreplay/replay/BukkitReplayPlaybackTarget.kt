@@ -1,6 +1,8 @@
 package com.woxloi.serverreplay.replay
 
 import com.woxloi.serverreplay.core.ConsoleMessages
+import com.woxloi.serverreplay.core.Messages
+import com.woxloi.serverreplay.recording.EventRecorder
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
@@ -293,6 +295,54 @@ class BukkitReplayPlaybackTarget(
             tracked[pose.uuid] = current
         }
         return ReplayPlaybackResult.Success(poses.size)
+    }
+
+    override fun applyChat(
+        world: ReplayWorldId,
+        messages: List<ReplayChatMessage>,
+    ): ReplayPlaybackResult {
+        if (!isPrimaryThread()) {
+            return ReplayPlaybackResult.Failure(ConsoleMessages.replayChatPlaybackWrongThread())
+        }
+        if (messages.isEmpty()) return ReplayPlaybackResult.Success(0)
+
+        val targetWorld = findWorld(world)
+            ?: return ReplayPlaybackResult.Failure(
+                ConsoleMessages.replayPlaybackWorldMissing(world.worldName),
+            )
+
+        // 送信を始める前に全件を再検証し、不正な行が混ざっていれば 1 件も送らない。
+        for (message in messages) {
+            if (!EventRecorder.isSafeText(message.player, ReplayChatMessage.MAX_PLAYER_LENGTH) ||
+                !EventRecorder.isSafeText(message.message, ReplayChatMessage.MAX_MESSAGE_LENGTH)
+            ) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayChatSendFailed(world.worldName),
+                )
+            }
+        }
+
+        var sent = 0
+        for (message in messages) {
+            val line = Messages.replayChatLine(message.player, message.message)
+            for (player in targetWorld.players) {
+                val succeeded = try {
+                    player.sendMessage(line)
+                    true
+                } catch (_: RuntimeException) {
+                    false
+                } catch (_: LinkageError) {
+                    false
+                }
+                if (!succeeded) {
+                    return ReplayPlaybackResult.Failure(
+                        ConsoleMessages.replayChatSendFailed(world.worldName),
+                    )
+                }
+                sent++
+            }
+        }
+        return ReplayPlaybackResult.Success(sent)
     }
 
     /** ブロックを元に戻さない。専用ワールドの削除が最終的な片付けである。 */
