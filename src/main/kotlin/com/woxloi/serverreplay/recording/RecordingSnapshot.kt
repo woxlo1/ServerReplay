@@ -20,6 +20,9 @@ data class RecordingSnapshot(
 
     /** 初期地形内のコンテナ要約。旧形式には存在しないため既定は空。 */
     val containers: List<ContainerSnapshot> = emptyList(),
+
+    /** 足元の高さにある看板の行。旧形式には存在しないため既定は空。 */
+    val signs: List<SignSnapshot> = emptyList(),
 ) {
     init {
         require(world.isNotBlank()) { "ワールド名は空にできません。" }
@@ -44,6 +47,16 @@ data class RecordingSnapshot(
         val containerItems = containers.sumOf { it.items.size }
         require(containerItems <= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
             "スナップショットのコンテナアイテム数が上限を超えています: $containerItems"
+        }
+        require(signs.size <= SignSnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットの看板数が上限を超えています: ${signs.size}"
+        }
+        require(signs.map { Triple(it.x, it.y, it.z) }.toSet().size == signs.size) {
+            "スナップショットに重複する看板座標があります。"
+        }
+        val signLines = signs.sumOf { it.lines.size }
+        require(signLines <= SignSnapshot.MAX_TOTAL_LINES) {
+            "スナップショットの看板行数が上限を超えています: $signLines"
         }
     }
 
@@ -107,6 +120,20 @@ data class RecordingSnapshot(
                 }
             }
         }
+        if (signs.isNotEmpty()) {
+            fields[FIELD_SIGN_COUNT] = signs.size.toString()
+            signs.forEachIndexed { index, sign ->
+                val prefix = "signs[$index]."
+                fields[prefix + FIELD_SIGN_X] = sign.x.toString()
+                fields[prefix + FIELD_SIGN_Y] = sign.y.toString()
+                fields[prefix + FIELD_SIGN_Z] = sign.z.toString()
+                fields[prefix + FIELD_SIGN_TYPE] = sign.type
+                fields[prefix + FIELD_SIGN_LINE_COUNT] = sign.lines.size.toString()
+                sign.lines.forEachIndexed { lineIndex, line ->
+                    fields["${prefix}lines[$lineIndex]"] = line
+                }
+            }
+        }
         return fields
     }
 
@@ -149,6 +176,13 @@ data class RecordingSnapshot(
         private const val FIELD_CONTAINER_ITEM_SLOT = "slot"
         private const val FIELD_CONTAINER_ITEM_MATERIAL = "material"
         private const val FIELD_CONTAINER_ITEM_AMOUNT = "amount"
+
+        private const val FIELD_SIGN_COUNT = "sign_count"
+        private const val FIELD_SIGN_X = "x"
+        private const val FIELD_SIGN_Y = "y"
+        private const val FIELD_SIGN_Z = "z"
+        private const val FIELD_SIGN_TYPE = "type"
+        private const val FIELD_SIGN_LINE_COUNT = "line_count"
 
         /**
          * [toFields] で平坦化された追加情報からスナップショットを復元する。
@@ -321,6 +355,52 @@ data class RecordingSnapshot(
                 throw IllegalArgumentException("スナップショットのコンテナ数と実際の内容が一致しません。")
             }
 
+            val signCountText = fields[FIELD_SIGN_COUNT]
+            val signCount = if (signCountText == null) {
+                0
+            } else {
+                signCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板数が不正です: $signCountText")
+            }
+            require(signCount in 0..SignSnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットの看板数が不正です: $signCount"
+            }
+
+            val signs = ArrayList<SignSnapshot>(signCount)
+            repeat(signCount) { index ->
+                val prefix = "signs[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットの看板情報が不足しています: $prefix$key")
+
+                val x = required(FIELD_SIGN_X).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板 X 座標が不正です: $prefix$FIELD_SIGN_X")
+                val y = required(FIELD_SIGN_Y).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板 Y 座標が不正です: $prefix$FIELD_SIGN_Y")
+                val z = required(FIELD_SIGN_Z).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板 Z 座標が不正です: $prefix$FIELD_SIGN_Z")
+                val type = required(FIELD_SIGN_TYPE)
+                val lineCount = required(FIELD_SIGN_LINE_COUNT).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板行数が不正です: $prefix$FIELD_SIGN_LINE_COUNT")
+                require(lineCount in 0..SignSnapshot.MAX_LINES) {
+                    "スナップショットの看板行数が不正です: $lineCount"
+                }
+
+                val lines = ArrayList<String>(lineCount)
+                repeat(lineCount) { lineIndex ->
+                    lines += fields["${prefix}lines[$lineIndex]"]
+                        ?: throw IllegalArgumentException(
+                            "スナップショットの看板行が不足しています: ${prefix}lines[$lineIndex]",
+                        )
+                }
+                if (fields.containsKey("${prefix}lines[$lineCount]")) {
+                    throw IllegalArgumentException("スナップショットの看板行数と実際の内容が一致しません。")
+                }
+                signs.add(SignSnapshot(x, y, z, type, lines.toList()))
+            }
+            if (fields.containsKey("signs[$signCount].x")) {
+                throw IllegalArgumentException("スナップショットの看板数と実際の内容が一致しません。")
+            }
+
             return RecordingSnapshot(
                 timestampNanos,
                 world,
@@ -331,6 +411,7 @@ data class RecordingSnapshot(
                 entities,
                 terrain,
                 containers,
+                signs,
             )
         }
     }
