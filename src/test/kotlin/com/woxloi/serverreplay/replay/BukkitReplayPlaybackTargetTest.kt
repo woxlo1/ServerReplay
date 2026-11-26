@@ -1,6 +1,7 @@
 package com.woxloi.serverreplay.replay
 
 import org.bukkit.Material
+import org.bukkit.entity.EntityType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,6 +22,15 @@ class BukkitReplayPlaybackTargetTest {
         assertNull(BukkitReplayPlaybackTarget.resolveExact(" STONE"))
         assertNull(BukkitReplayPlaybackTarget.resolveExact("NOT_A_MATERIAL"))
         assertNull(BukkitReplayPlaybackTarget.resolveExact(""))
+    }
+
+    @Test
+    fun `エンティティ種別名は完全一致だけを解決する`() {
+        assertEquals(EntityType.COW, BukkitReplayPlaybackTarget.resolveExactEntityType("COW"))
+
+        assertNull(BukkitReplayPlaybackTarget.resolveExactEntityType("cow"))
+        assertNull(BukkitReplayPlaybackTarget.resolveExactEntityType("NOT_AN_ENTITY"))
+        assertNull(BukkitReplayPlaybackTarget.resolveExactEntityType(""))
     }
 
     @Test

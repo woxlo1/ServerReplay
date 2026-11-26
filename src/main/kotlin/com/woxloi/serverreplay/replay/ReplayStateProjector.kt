@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.replay
 
+import com.woxloi.serverreplay.recording.EntitySnapshot
 import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
@@ -29,6 +30,10 @@ object ReplayStateProjector {
         snapshot.players.forEach { player ->
             players.add(player.name)
             poses[player.uuid] = poseOf(player)
+        }
+        val entities = LinkedHashMap<String, ReplayEntityPose>()
+        snapshot.entities.forEach { entity ->
+            entities[entity.uuid] = poseOf(entity)
         }
 
         val blocks = LinkedHashMap<ReplayBlockPosition, String?>()
@@ -79,6 +84,7 @@ object ReplayStateProjector {
             thundering = snapshot.thundering,
             playerNames = players.toSet(),
             playerPoses = poses.toMap(),
+            entityPoses = entities.toMap(),
             blockChanges = blocks.toMap(),
             appliedEventCount = applied,
             ignoredEventCount = ignored,
@@ -93,6 +99,16 @@ object ReplayStateProjector {
         z = player.z,
         yaw = player.yaw,
         pitch = player.pitch,
+    )
+
+    private fun poseOf(entity: EntitySnapshot): ReplayEntityPose = ReplayEntityPose(
+        uuid = entity.uuid,
+        type = entity.type,
+        x = entity.x,
+        y = entity.y,
+        z = entity.z,
+        yaw = entity.yaw,
+        pitch = entity.pitch,
     )
 
     private fun playerName(event: RecordingEvent): String =

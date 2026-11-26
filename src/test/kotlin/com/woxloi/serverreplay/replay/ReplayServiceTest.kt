@@ -2,6 +2,7 @@ package com.woxloi.serverreplay.replay
 
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.core.ServerReplayConfig
+import com.woxloi.serverreplay.recording.EntitySnapshot
 import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
@@ -516,6 +517,65 @@ class ReplayServiceTest {
     }
 
     @Test
+    fun `スナップショットのエンティティ姿勢を entity target へ渡す`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val target = FakePlaybackTarget()
+        val entityUuid = UUID.randomUUID()
+        writeReplayWithEntity("server.srr", entityUuid)
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            playbackTarget = target,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        now = 110L
+        scheduler.runRepeatingOnce()
+
+        assertEquals(listOf("apply:replay_server_world:0"), target.calls)
+        assertEquals(
+            listOf("applyPlayers:replay_server_world:0"),
+            target.playerCalls,
+        )
+        assertEquals(
+            listOf("applyEntities:replay_server_world:1"),
+            target.entityCalls,
+        )
+        assertTrue(service.statusMessage().contains("再生中"))
+    }
+
+    @Test
+    fun `エンティティ target の適用失敗で停止しワールドを削除する`() {
+        var now = 100L
+        val scheduler = FakeScheduler()
+        val gateway = FakeWorldGateway()
+        val notifier = RecordingNotifier()
+        val target = FakePlaybackTarget(
+            applyEntitiesResult = ReplayPlaybackResult.Failure("生成拒否"),
+        )
+        writeReplayWithEntity("server.srr", UUID.randomUUID())
+        val service = newService(
+            scheduler,
+            config(worldEnabled = true),
+            clock = { now },
+            gateway = gateway,
+            notifier = notifier,
+            playbackTarget = target,
+        )
+
+        startAndLoad(scheduler, service, ReplayInitiator(UUID.randomUUID()))
+        now = 110L
+        scheduler.runRepeatingOnce()
+
+        assertTrue(service.statusMessage().contains("失敗"))
+        assertEquals(0, scheduler.activeRepeatingCount())
+        assertEquals(listOf("exit", "delete"), gateway.calls.takeLast(2))
+        assertTrue(notifier.messages.any { it.contains("リプレイの再生に失敗しました") })
+    }
+
+    @Test
     fun `ワールド無効と投影状態なしでは block target を呼ばない`() {
         var now = 100L
         val scheduler = FakeScheduler()
@@ -769,6 +829,50 @@ class ReplayServiceTest {
         }
     }
 
+    private fun writeReplayWithEntity(name: String, entityUuid: UUID) {
+        val snapshot = RecordingSnapshot(
+            100L,
+            "smoke",
+            0L,
+            false,
+            false,
+            emptyList(),
+            listOf(
+                EntitySnapshot(
+                    uuid = entityUuid.toString(),
+                    type = "COW",
+                    x = 4.0,
+                    y = 5.0,
+                    z = 6.0,
+                    yaw = 45f,
+                    pitch = 0f,
+                ),
+            ),
+        )
+        File(records(), name).outputStream().use { output ->
+            RecordingFileWriter(output, "server", 100L).use { writer ->
+                writer.write(
+                    RecordingEvent(
+                        sequence = 0L,
+                        timestampNanos = 100L,
+                        type = SnapshotRecorder.TYPE_SNAPSHOT,
+                        world = snapshot.world,
+                        fields = snapshot.toFields(),
+                    ),
+                )
+                writer.write(
+                    RecordingEvent(
+                        sequence = 1L,
+                        timestampNanos = 120L,
+                        type = "PLAYER_JOIN",
+                        world = snapshot.world,
+                        fields = mapOf("player" to "Tester"),
+                    ),
+                )
+            }
+        }
+    }
+
     private fun testLogger(): PluginLogger =
         PluginLogger(Logger.getLogger("serverreplay-service-test-${System.nanoTime()}"))
 
@@ -897,10 +1001,12 @@ class ReplayServiceTest {
     private class FakePlaybackTarget(
         private val applyResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
         private val applyPlayersResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
+        private val applyEntitiesResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
         private val resetResult: ReplayPlaybackResult = ReplayPlaybackResult.Success(0),
     ) : ReplayPlaybackTarget {
         val calls = mutableListOf<String>()
         val playerCalls = mutableListOf<String>()
+        val entityCalls = mutableListOf<String>()
 
         override fun apply(world: ReplayWorldId, changes: List<ReplayBlockChange>): ReplayPlaybackResult {
             calls += "apply:${world.worldName}:${changes.size}"
@@ -920,6 +1026,18 @@ class ReplayServiceTest {
                 ReplayPlaybackResult.Success(poses.size)
             } else {
                 applyPlayersResult
+            }
+        }
+
+        override fun applyEntities(
+            world: ReplayWorldId,
+            poses: List<ReplayEntityPose>,
+        ): ReplayPlaybackResult {
+            entityCalls += "applyEntities:${world.worldName}:${poses.size}"
+            return if (applyEntitiesResult is ReplayPlaybackResult.Success) {
+                ReplayPlaybackResult.Success(poses.size)
+            } else {
+                applyEntitiesResult
             }
         }
 

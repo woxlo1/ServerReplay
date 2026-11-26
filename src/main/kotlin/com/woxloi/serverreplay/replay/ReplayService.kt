@@ -580,6 +580,13 @@ class ReplayService(
                 return false
             }
         }
+        val entities = when (val planned = ReplayEntityPlaybackPlanner.plan(state)) {
+            is ReplayEntityPlaybackPlanResult.Success -> planned.poses
+            is ReplayEntityPlaybackPlanResult.Failure -> {
+                logger.warning(ConsoleMessages.replayEntityPlaybackFailed(planned.reason))
+                return false
+            }
+        }
 
         when (val applied = playbackTarget.apply(world, changes)) {
             is ReplayPlaybackResult.Success -> {
@@ -598,10 +605,22 @@ class ReplayService(
                 logger.info(
                     ConsoleMessages.replayPlayerPlaybackApplied(world.worldName, applied.appliedCount),
                 )
-                return true
             }
             is ReplayPlaybackResult.Failure -> {
                 logger.warning(ConsoleMessages.replayPlayerPlaybackFailed(applied.reason))
+                return false
+            }
+        }
+
+        when (val applied = playbackTarget.applyEntities(world, entities)) {
+            is ReplayPlaybackResult.Success -> {
+                logger.info(
+                    ConsoleMessages.replayEntityPlaybackApplied(world.worldName, applied.appliedCount),
+                )
+                return true
+            }
+            is ReplayPlaybackResult.Failure -> {
+                logger.warning(ConsoleMessages.replayEntityPlaybackFailed(applied.reason))
                 return false
             }
         }

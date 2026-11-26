@@ -182,6 +182,36 @@ object ConsoleMessages {
     fun replayPlayerPlaybackTeleportFailed(worldName: String): String =
         "リプレイ専用ワールドへのプレイヤー移動に失敗しました: $worldName"
 
+    fun replayEntityPosesTooMany(count: Int, max: Int): String =
+        "エンティティ姿勢が上限を超えています（姿勢: $count / 上限: $max）。"
+
+    fun replayEntityPoseUuidInvalid(type: String): String =
+        "記録されたエンティティ UUID が不正です: $type"
+
+    fun replayEntityPoseTypeInvalid(type: String): String =
+        "記録されたエンティティ種別が不正です: $type"
+
+    fun replayEntityPoseValueInvalid(type: String): String =
+        "記録されたエンティティ姿勢の数値が不正です: $type"
+
+    fun replayEntityPoseCoordinateInvalid(type: String): String =
+        "記録されたエンティティ座標が範囲外です: $type"
+
+    fun replayEntityPosePitchInvalid(type: String): String =
+        "記録されたエンティティ視点角度が範囲外です: $type"
+
+    fun replayEntityPlaybackFailed(reason: String): String =
+        "リプレイのエンティティ再生に失敗しました: $reason"
+
+    fun replayEntityPlaybackApplied(worldName: String, count: Int): String =
+        "リプレイのエンティティ姿勢を適用しました: $worldName（件数: $count）"
+
+    fun replayEntityPlaybackWrongThread(): String =
+        "リプレイのエンティティ再生はメインスレッドで実行する必要があります。"
+
+    fun replayEntitySpawnFailed(worldName: String): String =
+        "リプレイ専用ワールドへのエンティティ生成に失敗しました: $worldName"
+
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 
     fun replayCorruptReason(): String = "記録形式が不正です。"
