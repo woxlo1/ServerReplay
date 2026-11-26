@@ -3,8 +3,9 @@ package com.woxloi.serverreplay.replay
 import com.woxloi.serverreplay.core.ConsoleMessages
 
 /**
- * 投影済みのブロック変更を、Bukkit へ渡す前に検証・順序付けする server-free 処理。
+ * 投影済みの初期地形とブロック変更を、Bukkit へ渡す前に検証・順序付けする server-free 処理。
  *
+ * 初期地形を先に置き、同じ座標のイベント変更で上書きする。
  * 1 件でも不正なら変更一覧全体を失敗とし、部分的な適用を許さない。
  */
 object ReplayBlockPlaybackPlanner {
@@ -18,17 +19,24 @@ object ReplayBlockPlaybackPlanner {
 
     /** [state] を変更せず、適用可能な変更の不変一覧を返す。 */
     fun plan(state: ReplayProjectedState): ReplayBlockPlaybackPlanResult {
-        if (state.blockChanges.size > MAX_CHANGES_PER_FRAME) {
+        val merged = LinkedHashMap<ReplayBlockPosition, String?>(
+            state.initialTerrain.size + state.blockChanges.size,
+        )
+        merged.putAll(state.initialTerrain)
+        // 同じ座標は記録イベントの変更が初期地形より後なので上書きする。
+        merged.putAll(state.blockChanges)
+
+        if (merged.size > MAX_CHANGES_PER_FRAME) {
             return ReplayBlockPlaybackPlanResult.Failure(
                 ConsoleMessages.replayBlockChangesTooMany(
-                    state.blockChanges.size,
+                    merged.size,
                     MAX_CHANGES_PER_FRAME,
                 ),
             )
         }
 
-        val changes = ArrayList<ReplayBlockChange>(state.blockChanges.size)
-        for ((position, blockType) in state.blockChanges) {
+        val changes = ArrayList<ReplayBlockChange>(merged.size)
+        for ((position, blockType) in merged) {
             if (!isValidPosition(position)) {
                 return ReplayBlockPlaybackPlanResult.Failure(
                     ConsoleMessages.replayBlockPositionInvalid(position.x, position.y, position.z),

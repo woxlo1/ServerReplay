@@ -6,6 +6,7 @@ import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.RecordingSnapshot
 import com.woxloi.serverreplay.recording.SnapshotRecorder
+import com.woxloi.serverreplay.recording.TerrainBlockSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -187,6 +188,7 @@ class ReplayStateProjectorTest {
         assertEquals(200L, afterSecond.timeTicks)
         assertTrue(afterSecond.playerNames.isEmpty())
         assertTrue(afterSecond.blockChanges.isEmpty())
+        assertTrue(afterSecond.initialTerrain.isEmpty())
         assertEquals(1, afterSecond.appliedEventCount)
         assertEquals(1, afterSecond.ignoredEventCount)
 
@@ -213,6 +215,28 @@ class ReplayStateProjectorTest {
         assertEquals(3.0, state.entityPoses["uuid-cow"]!!.z)
     }
 
+    @Test
+    fun `スナップショットの初期地形を保持する`() {
+        val state = ReplayStateProjector.project(
+            snapshot(
+                terrain = listOf(
+                    TerrainBlockSnapshot(-4, 63, -4, "STONE"),
+                    TerrainBlockSnapshot(3, 63, 3, "DIRT"),
+                ),
+            ),
+            emptyList(),
+        )
+
+        assertEquals(
+            mapOf(
+                ReplayBlockPosition(-4, 63, -4) to "STONE",
+                ReplayBlockPosition(3, 63, 3) to "DIRT",
+            ),
+            state.initialTerrain,
+        )
+        assertTrue(state.blockChanges.isEmpty())
+    }
+
     private fun player(name: String) = PlayerSnapshot(
         uuid = "uuid-$name",
         name = name,
@@ -226,7 +250,8 @@ class ReplayStateProjectorTest {
     private fun snapshot(
         players: List<PlayerSnapshot> = listOf(player("a"), player("b")),
         entities: List<EntitySnapshot> = emptyList(),
-    ) = RecordingSnapshot(10L, "world", 100L, true, false, players, entities)
+        terrain: List<TerrainBlockSnapshot> = emptyList(),
+    ) = RecordingSnapshot(10L, "world", 100L, true, false, players, entities, terrain)
 
     private fun join(
         sequence: Long,

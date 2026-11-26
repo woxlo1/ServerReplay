@@ -6,6 +6,7 @@ import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.RecordingSnapshot
 import com.woxloi.serverreplay.recording.SnapshotRecorder
+import com.woxloi.serverreplay.recording.TerrainBlockSnapshot
 
 /**
  * スナップショットへ記録済みイベントを順に適用し、サーバー不要の状態を導出する変換処理。
@@ -34,6 +35,11 @@ object ReplayStateProjector {
         val entities = LinkedHashMap<String, ReplayEntityPose>()
         snapshot.entities.forEach { entity ->
             entities[entity.uuid] = poseOf(entity)
+        }
+
+        val terrain = LinkedHashMap<ReplayBlockPosition, String>()
+        snapshot.terrain.forEach { block ->
+            terrain[positionOf(block)] = block.type
         }
 
         val blocks = LinkedHashMap<ReplayBlockPosition, String?>()
@@ -88,6 +94,7 @@ object ReplayStateProjector {
             blockChanges = blocks.toMap(),
             appliedEventCount = applied,
             ignoredEventCount = ignored,
+            initialTerrain = terrain.toMap(),
         )
     }
 
@@ -122,6 +129,12 @@ object ReplayStateProjector {
             ?: throw IllegalArgumentException(
                 "ブロック配置イベントの block_type が不正です: ${event.sequence}",
             )
+
+    private fun positionOf(block: TerrainBlockSnapshot): ReplayBlockPosition = ReplayBlockPosition(
+        x = block.x,
+        y = block.y,
+        z = block.z,
+    )
 
     private fun position(event: RecordingEvent): ReplayBlockPosition = ReplayBlockPosition(
         x = coordinate(event, FIELD_X),
