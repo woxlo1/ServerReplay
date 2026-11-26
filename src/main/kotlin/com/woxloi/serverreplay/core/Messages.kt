@@ -143,6 +143,100 @@ object Messages {
             "フレーム $frameCount 件 / マーカー $markerCount 件",
     )
 
+    fun statsUnavailable(): String = withPrefix("解析機能を利用できません。")
+
+    fun statsLoadFailed(): String = withPrefix("解析対象のリプレイを読み込めませんでした。")
+
+    fun statsPathRejected(): String = withPrefix("解析対象のファイルを指定できません。")
+
+    fun statsInvalidArgument(reason: String): String = withPrefix("解析の引数が不正です: $reason")
+
+    fun statsFailed(): String = withPrefix("リプレイの解析に失敗しました。")
+
+    fun statsHeader(fileName: String, cellSize: Int, sourceCount: Int, recognizedCount: Int): String =
+        withPrefix("解析結果 [$fileName] / セル $cellSize / 全イベント $sourceCount 件 / 認識 $recognizedCount 件")
+
+    fun statsParticipantSummary(count: Int, overflow: Int): String =
+        withPrefix("参加者: 表示 $count 件 / 追加 $overflow 件")
+
+    fun statsParticipant(
+        player: String,
+        joins: Int,
+        quits: Int,
+        chats: Int,
+        blocksBroken: Int,
+        blocksPlaced: Int,
+        containerChanges: Int,
+        total: Int,
+    ): String = withPrefix(
+        "$player: 合計 $total / 参加 $joins / 退出 $quits / チャット $chats / " +
+            "破壊 $blocksBroken / 設置 $blocksPlaced / コンテナ $containerChanges",
+    )
+
+    fun statsNoParticipants(): String = withPrefix("参加者: なし")
+
+    fun statsBlockSummary(count: Int, overflow: Int): String =
+        withPrefix("ブロック種別: 表示 $count 件 / 追加 $overflow 件")
+
+    fun statsBlock(blockType: String, broken: Int, placed: Int): String =
+        withPrefix("$blockType: 破壊 $broken / 設置 $placed")
+
+    fun statsNoBlocks(): String = withPrefix("ブロック種別: なし")
+
+    fun statsHeatmapSummary(count: Int, overflow: Int): String =
+        withPrefix("ヒートマップ: 表示 $count 件 / 追加 $overflow 件")
+
+    fun statsHeatmapCell(
+        world: String,
+        cellX: Int,
+        cellY: Int,
+        cellZ: Int,
+        broken: Int,
+        placed: Int,
+    ): String = withPrefix("$world ($cellX, $cellY, $cellZ): 破壊 $broken / 設置 $placed")
+
+    fun statsNoHeatmap(): String = withPrefix("ヒートマップ: なし")
+
+    fun statsInvalidFields(count: Int): String = withPrefix("不正なフィールド: $count 件")
+
+    fun statsCombatUnavailable(): String = withPrefix("コンバット記録: なし")
+
+    fun statsCombatSummary(damageEvents: Int, deathEvents: Int, participants: Int): String =
+        withPrefix("コンバット記録: ダメージ $damageEvents 件 / 死亡 $deathEvents 件 / 参加者 $participants 人")
+
+    fun searchUnavailable(): String = withPrefix("検索機能を利用できません。")
+
+    fun searchLoadFailed(): String = withPrefix("検索対象のリプレイを読み込めませんでした。")
+
+    fun searchPathRejected(): String = withPrefix("検索対象のファイルを指定できません。")
+
+    fun searchInvalidArgument(reason: String): String = withPrefix("検索の引数が不正です: $reason")
+
+    fun searchFailed(): String = withPrefix("リプレイの検索に失敗しました。")
+
+    fun searchHeader(
+        fileName: String,
+        text: String,
+        scanned: Int,
+        matched: Int,
+        truncated: Boolean,
+    ): String = withPrefix(
+        "検索結果 [$fileName] / 文字列 $text / 走査 $scanned 件 / 一致 $matched 件 / " +
+            "上限超過 ${if (truncated) "あり" else "なし"}",
+    )
+
+    fun searchNoHits(): String = withPrefix("一致したイベント: なし")
+
+    fun searchHit(
+        millis: Long,
+        sequence: Long,
+        type: String,
+        world: String?,
+        player: String?,
+    ): String = withPrefix("${millis}ms / #$sequence / $type / ${world ?: "ワールドなし"} / ${player ?: "プレイヤーなし"}")
+
+    fun searchOmitted(count: Int): String = withPrefix("表示を省略した一致: $count 件")
+
     private fun replayStateLabel(state: ReplayState): String = when (state) {
         ReplayState.IDLE -> "未再生"
         ReplayState.PLAYING -> "再生中"

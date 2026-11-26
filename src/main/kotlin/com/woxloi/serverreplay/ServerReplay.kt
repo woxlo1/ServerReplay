@@ -1,6 +1,7 @@
 package com.woxloi.serverreplay
 
 import com.woxloi.serverreplay.command.CommandModule
+import com.woxloi.serverreplay.command.ReplayFileAnalyticsSessionSource
 import com.woxloi.serverreplay.command.ReplayFileCameraSessionSource
 import com.woxloi.serverreplay.command.ReplayFileCinematicExportTarget
 import com.woxloi.serverreplay.command.ReplayFileDebugSessionSource
@@ -78,6 +79,7 @@ class ServerReplay : JavaPlugin() {
                 ReplayFileDebugSessionSource(recordsPath),
                 ReplayFileCameraSessionSource(recordsPath),
                 ReplayFileCinematicExportTarget(recordsPath),
+                ReplayFileAnalyticsSessionSource(recordsPath),
             ),
         )
 
