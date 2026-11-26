@@ -78,6 +78,27 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 制御文字、上限超過は拒否する。詳細は
 [チャット記録・再生設計](PHASE2_CHAT_PLAYBACK_DESIGN.md) を参照してください。
 
+### `SNAPSHOT` のコンテナ要約（v1 互換）
+
+初期地形パッチ内のコンテナだけを、NBT ではなく公開 API のスロット番号、
+`Material.name`、個数として記録する。最大 8 コンテナ、1 コンテナ最大 54 スロット、
+スナップショット全体で最大 128 アイテム。
+
+| キー | 値 |
+|---|---|
+| `container_count` | コンテナ数（0..8） |
+| `containers[i].x` / `y` / `z` | 整数座標 |
+| `containers[i].type` | 大文字のブロック種別名 |
+| `containers[i].item_count` | アイテム数（0..54） |
+| `containers[i].items[j].slot` | 0..53、重複不可 |
+| `containers[i].items[j].material` | 大文字のアイテム種別名 |
+| `containers[i].items[j].amount` | 1..64 |
+
+旧レコードにこれらのキーが無い場合は `containers = emptyList()` として読み込む。
+再生側は同じ座標にブロック変更イベントがあるコンテナを適用から外し、
+種別・スロット・個数・総数を検証してから専用ワールドへ適用する。
+詳細は[コンテナ記録・再生設計](PHASE2_CONTAINER_PLAYBACK_DESIGN.md)を参照してください。
+
 ### このスライスで実装しないもの
 
 - Zstandard 圧縮（現状は未圧縮のまま保存）
