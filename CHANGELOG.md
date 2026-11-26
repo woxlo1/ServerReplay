@@ -104,6 +104,9 @@
 - `/sr stats <file> [cell-size]` と `/sr search <file> <text> [limit]`：`serverreplay.status` 権限、保存済み `.srr` の明示指定、引数検証、日本語応答を追加。`ReplayService` の公開契約は変更していない。
 - `AnalyticsSessionSource` / `AnalyticsSessionResult` / `ReplayFileAnalyticsSessionSource`：正規化済みパスだけを開き、パス拒否と読み込み失敗を分類する境界。検索文字列の `§` と制御文字を拒否し、内部例外の本文を利用者へ渡さない。
 - コマンド接続のテスト 21 件を追加し、合計 351 件のテストが成功。UI、コンバット実記録、SQLite インデックス、実サーバー検証は未実施。
+- `com.woxloi.serverreplay.api`：`ApiVersion` / `ServerReplayApi` / `CustomEvent` / `CustomEventAck` / `ServerReplayApiProvider` が公開契約、検証済み不変値、fail-closed の取得口を提供（API バージョン 1.0.0）。
+- `DefaultServerReplayApi` / `SessionCustomEventSink`：内部実装を公開せず、カスタムイベントを `CUSTOM:<pluginId>:<type>` として既存記録セッションへ委譲。容量超過、記録停止、セッション不在を結果コードで返す。
+- サーバー不要テスト 17 件を追加し、合計 368 件のテストが成功。`ServerReplay` へのインストール、他プラグインからの呼び出し、実サーバー検証は未実施。
 
 ### Fixed
 
@@ -115,4 +118,4 @@
 ### Not implemented
 
 - Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証。
-- 全ワールド再構築、連続的なプレイヤー／エンティティ移動の記録・補間、エンティティ AI / NBT / 生成・削除イベント、チャット整形・チャンネル・完全な NBT、完全なインベントリ履歴、看板の装飾・裏面、デバッガーの UI 接続とタイムトラベル操作、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API、マルチサーバー対応。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢・局所地形・チャット・コンテナ・看板・コンテナ操作イベント・デバッガーコアと `/sr debug`・カメラ／シネマティック／エクスポートコア・`/sr export`・解析／検索コアと `/sr stats` / `/sr search` のサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
+- 全ワールド再構築、連続的なプレイヤー／エンティティ移動の記録・補間、エンティティ AI / NBT / 生成・削除イベント、チャット整形・チャンネル・完全な NBT、完全なインベントリ履歴、看板の装飾・裏面、デバッガーの UI 接続とタイムトラベル操作、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API のプラグイン接続と拡張領域、マルチサーバー対応。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢・局所地形・チャット・コンテナ・看板・コンテナ操作イベント・デバッガーコアと `/sr debug`・カメラ／シネマティック／エクスポートコア・`/sr export`・解析／検索コアと `/sr stats` / `/sr search`、Developer API コアのサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
