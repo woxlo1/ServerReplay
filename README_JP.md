@@ -97,18 +97,19 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `/sr debug`：保存済みファイルを安全に解決して読み込み、任意時刻の現在イベント・投影状態・一致ブレークポイントを日本語で表示（`serverreplay.status` 権限）
 - デバッガーの 30 件を含む全 285 件のテストが成功
 
-### Phase 6 のカメラ／シネマティック／エクスポートコア（サーバー不要テスト済み、コマンド／UI 未接続）
+### Phase 6 のカメラ／シネマティック／エクスポート（サーバー不要テスト済み、`/sr export` 接続済み、UI 未接続）
 
 - `ReplayCameraPlanner` / `ReplayCameraPath`：スナップショット姿勢から既定 1000ms 間隔でカメラフレームを構築し、指定時刻以前のフレームを照会（最大 256 件）
 - `ReplayCinematicScript` / `ReplayCinematicExporter`：セッション、経路、スナップショットマーカーを決定論的な LF テキストへ変換（マーカー最大 256 件、出力 8 MiB）
 - `ReplayExportPaths` / `ReplayExportWriter`：記録ディレクトリ直下の検証済み `.camera.txt` だけへ一時ファイル経由で書き出し
-- 新規 16 件を含む全 301 件のテストが成功
+- `/sr export <file> [focus] [interval-millis]`：保存済み `.srr` を明示指定し、`serverreplay.status` 権限でカメラ経路を生成して日本語応答（`ReplayService` は変更しない）
+- コマンド接続 15 件を含む全 316 件のテストが成功
 
 詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md) を参照してください。
 
 ### 未実装
 
-Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析、コンバット解析、カメラコマンド／UI 接続、実カメラ、レンダリング、動画・画像出力、インポート、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
+Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析、コンバット解析、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 
