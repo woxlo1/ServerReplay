@@ -43,6 +43,24 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 場合は `IllegalArgumentException` で拒否します。NBT、AI、連続的な移動イベントは
 記録しません。詳細は [エンティティ姿勢再生設計](PHASE2_ENTITY_PLAYBACK_DESIGN.md) を参照してください。
 
+### `SNAPSHOT` の初期地形拡張（v1 互換）
+
+`RecordingFormat.VERSION` は `1` のまま、`SNAPSHOT` イベントの `fields` に
+参加者足元の 8×8（最大 64 ブロック）を追加できるようにしました。
+
+| キー | 内容 |
+|---|---|
+| `terrain_count` | 地形ブロック数（0..64） |
+| `terrain[i].x` / `y` / `z` | 整数座標（x / z は ±30,000,000、y は -64..319） |
+| `terrain[i].type` | `Material.name` と一致する大文字のブロック種別名 |
+
+地形が 0 ブロックのスナップショットでは `terrain_count` も含めこれらのキーを
+書き出しません。`RecordingSnapshot.fromFields` はキーが無い旧 v1 レコードを
+`terrain = emptyList()` として読み込みます。件数、重複座標、種別、座標、数値が不正な
+場合は `IllegalArgumentException` で拒否します。NBT、ブロックエンティティ、照明、
+バイオーム、全チャンクの地形は記録しません。詳細は
+[初期地形再生設計](PHASE2_INITIAL_TERRAIN_DESIGN.md) を参照してください。
+
 ### このスライスで実装しないもの
 
 - Zstandard 圧縮（現状は未圧縮のまま保存）
