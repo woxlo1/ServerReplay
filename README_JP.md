@@ -73,6 +73,8 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `ReplayChatMessage` / `ReplayChatPlaybackPlanner` / `applyChat`：対象ワールドのチャットだけを検証し、専用ワールド内のプレイヤーへ日本語で表示（サーバー不要テスト済み、Paper スモーク未実施）
 - `ContainerSnapshot` / `ContainerItemSnapshot`：初期地形内のコンテナをスロット・種別・個数だけ記録する v1 互換のキー（最大 8 コンテナ / 128 アイテム）
 - `ReplayContainerState` / `ReplayContainerPlaybackPlanner` / `applyContainers`：同じ座標のブロック変更を外し、検証済みのコンテナ初期内容を専用ワールドへ適用（サーバー不要テスト済み、Paper スモーク未実施）
+- `SignSnapshot`：初期地形の床面上にある看板の 4 行を記録する v1 互換のキー（最大 8 看板 / 32 行）
+- `ReplaySignState` / `ReplaySignPlaybackPlanner` / `applySigns`：同じ座標のブロック変更を外し、公開 API で看板 4 行を専用ワールドへ適用（サーバー不要テスト済み、Paper スモーク未実施）
 - `ReplayPaths`：利用者指定のファイル名を検証し、記録ディレクトリ配下へ解決
 - `ReplayRunner`：注入された単調時計でセッションを進め、一時停止・停止・シークを管理
 - `ReplayBlockPlaybackPlanner`：累積ブロック変更を検証し、決定論的な適用計画へ変換
@@ -82,13 +84,13 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `ReplayService` / `ReplayScheduler`：非同期読み込み、メインスレッドでの完了反映、再生更新タスク、一時停止・再開・停止・シーク、ブロック適用と清扫
 - `ReplayModule`：設定に応じた初期化と、停止時・再読み込み時のタスク解除
 - `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
-- 全 228 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認し、Paper 1.21.8 + Multiverse-Core 5.8.2 でブロック配置／破壊の実適用を確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
+- 全 242 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認し、Paper 1.21.8 + Multiverse-Core 5.8.2 でブロック配置／破壊の実適用を確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
 
-詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md) を参照してください。
+詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md) を参照してください。
 
 ### 未実装
 
-Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・ブロック NBT の再生、スナップショット時点の完全な初期地形再現、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
+Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガー、ワールド再構築、解析、コンバット解析、カメラスタジオ、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 
