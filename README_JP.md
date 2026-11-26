@@ -103,13 +103,20 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `ReplayCinematicScript` / `ReplayCinematicExporter`：セッション、経路、スナップショットマーカーを決定論的な LF テキストへ変換（マーカー最大 256 件、出力 8 MiB）
 - `ReplayExportPaths` / `ReplayExportWriter`：記録ディレクトリ直下の検証済み `.camera.txt` だけへ一時ファイル経由で書き出し
 - `/sr export <file> [focus] [interval-millis]`：保存済み `.srr` を明示指定し、`serverreplay.status` 権限でカメラ経路を生成して日本語応答（`ReplayService` は変更しない）
-- コマンド接続 15 件を含む全 316 件のテストが成功
+- コマンド接続 15 件を含む当時合計 316 件のテストが成功
 
-詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md) を参照してください。
+### Phase 5 の解析／コンバット／ヒートマップ／検索（サーバー不要テスト済み、コマンド／UI 未接続）
+
+- `ReplayAnalyticsAnalyzer`：記録済みの参加・チャット・ブロック・コンテナ操作から参加者統計、ブロック統計、ヒートマップを導く（参加者 256、ブロック種別 256、セル 1024 件）
+- `ReplayCombatAnalyzer`：将来契約のダメージ・死亡イベントだけを解釈し、現行記録では `Unavailable` を返す（実記録ありと主張しない）
+- `ReplaySearchEngine`：経過時刻、種別、参加者、ワールド、全文で絞り、上限付きの結果と `truncated` を返す（既定 32、最大 128 件）
+- 解析 6、コンバット 3、検索 5 件のサーバー不要テストを追加し、合計 330 件のテストが成功
+
+詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md)、[解析／コンバット／ヒートマップ／検索設計](docs/PHASE5_ANALYTICS_SEARCH_DESIGN.md) を参照してください。
 
 ### 未実装
 
-Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析、コンバット解析、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、検索、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
+Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析／検索のコマンド・UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 
@@ -131,7 +138,7 @@ ServerReplay/
 
 Phase 0 では、空のパッケージや意味のないプレースホルダークラスは作成していません。
 `recording/`、`recording/format/`、`recording/storage/` は Phase 1 で、`replay/` は Phase 2 の初期スライスで、それぞれ実装を追加した時点で作成しました。
-`debugger/` は Phase 3 のコア追加時に作成済みです。`world/`、`analytics/` などは、対応する実装を追加する時点で作成します。
+`debugger/` は Phase 3 のコア追加時に作成済みです。`camera/` は Phase 6 の、`analytics/` / `combat/` / `search/` は Phase 5 のコア追加時に作成しました。`world/` / `api/` / `integration/` などは、対応する実装を追加する時点で作成します。
 
 ## 開発ルール
 
