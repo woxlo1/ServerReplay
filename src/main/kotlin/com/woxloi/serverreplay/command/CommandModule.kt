@@ -18,6 +18,8 @@ class CommandModule(
     private val replayService: ReplayOperations?,
     private val logger: PluginLogger,
     private val debugSource: DebugSessionSource? = null,
+    private val cameraSessionSource: CameraSessionSource? = null,
+    private val cinematicExportTarget: CinematicExportTarget? = null,
 ) : ServerReplayModule {
 
     override val name = "command"
@@ -36,6 +38,8 @@ class CommandModule(
             logger,
             plugin.pluginMeta.version,
             debugSource,
+            cameraSessionSource,
+            cinematicExportTarget,
         )
         registered.setExecutor(handler)
         registered.tabCompleter = handler
