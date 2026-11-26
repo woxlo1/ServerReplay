@@ -99,6 +99,28 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 種別・スロット・個数・総数を検証してから専用ワールドへ適用する。
 詳細は[コンテナ記録・再生設計](PHASE2_CONTAINER_PLAYBACK_DESIGN.md)を参照してください。
 
+### `CONTAINER_CHANGE` イベント（v1 互換）
+
+コンテナのクリック、ドラッグ、閉じる操作の後に、確定した内容を全スロットで記録する。
+`RecordingFormat.VERSION` は `1` のままである。
+
+| 項目 | 内容 |
+|---|---|
+| `type` | `CONTAINER_CHANGE` |
+| `world` | 操作時のワールド名 |
+| `fields.player` | 操作者名（1..64 文字、制御文字なし） |
+| `fields.block_type` | 大文字のブロック種別名 |
+| `fields.x` / `y` / `z` | 整数座標 |
+| `fields.item_count` | アイテム数（0..54） |
+| `fields.items[i].slot` | 0..53、1 イベント内で重複不可 |
+| `fields.items[i].material` | 大文字のアイテム種別名 |
+| `fields.items[i].amount` | 1..64 |
+
+旧レコードに `CONTAINER_CHANGE` が無くても読み込みは変わらない。再生側は座標ごとの
+最新内容だけを保持し、同じ座標のブロック変更がある場合は適用から外す。1 フレームあたりの
+上限は 8 座標・128 アイテムで、欠落・余分なフィールドや不正値は拒否する。
+詳細は[コンテナ操作イベント設計](PHASE2_CONTAINER_EVENT_DESIGN.md)を参照してください。
+
 ### `SNAPSHOT` の看板テキスト（v1 互換）
 
 初期地形パッチの x/z のうち、床面の上（`y + 1`）にある看板だけを、

@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。参加者足元の 8×8 だけを記録して専用ワールドへ先に適用する初期地形の第一段もサーバー不要テストのみで実装済みです。チャット本文は `recording.chat-enabled: true` のときだけ記録し、リプレイ専用ワールドの参加者へ日本語の行として表示する第一段もサーバー不要テストのみで実装済みです。初期地形内のコンテナをスロット・種別・個数だけ記録して専用ワールドへ適用する第一段もサーバー不要テストのみで実装済みです。初期地形の床面上にある看板の 4 行を記録して専用ワールドへ適用する第一段もサーバー不要テストのみで実装済みです。連続的なプレイヤー／エンティティ移動、AI、完全な NBT、全ワールド再構築、看板の装飾・裏面、コンテナ操作の追跡、E2E、一般提供は主張しません。圧縮、SQLite インデックス、デバッガー、解析機能は未実装です。
+実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。参加者足元の 8×8 だけを記録して専用ワールドへ先に適用する初期地形の第一段もサーバー不要テストのみで実装済みです。チャット本文は `recording.chat-enabled: true` のときだけ記録し、リプレイ専用ワールドの参加者へ日本語の行として表示する第一段もサーバー不要テストのみで実装済みです。初期地形内のコンテナをスロット・種別・個数だけ記録して専用ワールドへ適用する第一段もサーバー不要テストのみで実装済みです。初期地形の床面上にある看板の 4 行を記録して専用ワールドへ適用する第一段もサーバー不要テストのみで実装済みです。コンテナのクリック／ドラッグ／close 後の確定内容を `CONTAINER_CHANGE` として記録し、座標ごとの最新内容を専用ワールドへ適用する第一段もサーバー不要テストのみで実装済みです。連続的なプレイヤー／エンティティ移動、AI、完全な NBT、完全なインベントリ履歴、全ワールド再構築、看板の装飾・裏面、E2E、一般提供は主張しません。圧縮、SQLite インデックス、デバッガー、解析機能は未実装です。
 
 Phase 0 で利用できるもの:
 
@@ -51,6 +51,8 @@ Phase 2 で追加されたもの（サーバー不要テスト済み、Paper ス
 - `ReplayChatMessage` / `ReplayChatPlaybackPlanner` / `applyChat`：対象ワールドのチャットだけを検証し、専用ワールド内のプレイヤーへ日本語で表示（サーバー不要テスト済み、Paper スモーク未実施）
 - `ContainerSnapshot` / `ContainerItemSnapshot`：初期地形内のコンテナをスロット・種別・個数だけ記録する v1 互換拡張（最大 8 コンテナ / 128 アイテム）
 - `ReplayContainerState` / `ReplayContainerPlaybackPlanner` / `applyContainers`：同じ座標のブロック変更を外し、専用ワールドへコンテナ初期内容を適用（サーバー不要テスト済み、Paper スモーク未実施）
+- `EventRecorder.containerChange` / `CONTAINER_CHANGE`：click / drag / close 後のコンテナ内容をスロット・種別・個数だけ記録（最大 8 座標 / 128 アイテム）
+- `ReplayContainerChangePlaybackPlanner` / `applyContainerChanges`：座標ごとの最新内容を検証し、専用ワールドへ全スロット置換で適用（サーバー不要テスト済み、Paper スモーク未実施）
 - `SignSnapshot`：初期地形の床面上にある看板の 4 行を記録する v1 互換拡張（最大 8 看板 / 32 行）
 - `ReplaySignState` / `ReplaySignPlaybackPlanner` / `applySigns`：同じ座標のブロック変更を外し、公開 API で看板 4 行を専用ワールドへ適用（サーバー不要テスト済み、Paper スモーク未実施）
 - `ReplayPaths`：利用者指定のファイル名を検証し、記録ディレクトリ配下へ解決
@@ -134,6 +136,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 - [初期地形再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)
 - [チャット記録・再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)
 - [コンテナ記録・再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)
+- [コンテナ操作イベント設計（第一段実装済み・スモーク未実施）](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)
 - [看板テキスト記録・再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)
 - [ストレージ統合](docs/STORAGE_INTEGRATION.md)
 - [Paper スモーク検証](docs/PAPER_SMOKE.md)
