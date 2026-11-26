@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。参加者足元の 8×8 だけを記録して専用ワールドへ先に適用する初期地形の第一段もサーバー不要テストのみで実装済みです。チャット本文は `recording.chat-enabled: true` のときだけ記録し、リプレイ専用ワールドの参加者へ日本語の行として表示する第一段もサーバー不要テストのみで実装済みです。連続的なプレイヤー／エンティティ移動、AI、NBT、全ワールド再構築、コンテナ／ブロック NBT、E2E、一般提供は主張しません。圧縮、SQLite インデックス、デバッガー、解析機能は未実装です。
+実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。参加者足元の 8×8 だけを記録して専用ワールドへ先に適用する初期地形の第一段もサーバー不要テストのみで実装済みです。チャット本文は `recording.chat-enabled: true` のときだけ記録し、リプレイ専用ワールドの参加者へ日本語の行として表示する第一段もサーバー不要テストのみで実装済みです。初期地形内のコンテナをスロット・種別・個数だけ記録して専用ワールドへ適用する第一段もサーバー不要テストのみで実装済みです。連続的なプレイヤー／エンティティ移動、AI、NBT、全ワールド再構築、ブロック NBT、コンテナ操作の追跡、E2E、一般提供は主張しません。圧縮、SQLite インデックス、デバッガー、解析機能は未実装です。
 
 Phase 0 で利用できるもの:
 
@@ -49,13 +49,15 @@ Phase 2 で追加されたもの（サーバー不要テスト済み、Paper ス
 - `ReplayProjectedState.initialTerrain`：初期地形をイベント変更より先に適用し、同じ座標はイベントで上書き（サーバー不要テスト済み、Paper スモーク未実施）
 - `recording.chat-enabled`：チャット本文の記録は既定で無効。有効時のみ `PLAYER_CHAT` を記録し、非同期イベントから main スレッドへ移送
 - `ReplayChatMessage` / `ReplayChatPlaybackPlanner` / `applyChat`：対象ワールドのチャットだけを検証し、専用ワールド内のプレイヤーへ日本語で表示（サーバー不要テスト済み、Paper スモーク未実施）
+- `ContainerSnapshot` / `ContainerItemSnapshot`：初期地形内のコンテナをスロット・種別・個数だけ記録する v1 互換拡張（最大 8 コンテナ / 128 アイテム）
+- `ReplayContainerState` / `ReplayContainerPlaybackPlanner` / `applyContainers`：同じ座標のブロック変更を外し、専用ワールドへコンテナ初期内容を適用（サーバー不要テスト済み、Paper スモーク未実施）
 - `ReplayPaths`：利用者指定のファイル名を検証し、記録ディレクトリ配下へ解決
 - `ReplayRunner`：注入された単調時計でセッションを進め、一時停止・停止・シークを管理
 - `replay.*` 設定の型付き検証と、リプレイ用の日本語メッセージ
 - `ReplayService` / `ReplayScheduler`：非同期読み込み、再生更新タスク、一時停止・再開・停止・シーク
 - `ReplayModule`：設定に応じたモジュール初期化と停止時のタスク解除
 - `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
-- 全 216 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
+- 全 228 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
 
 ## 必要環境
 
@@ -129,6 +131,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 - [エンティティ姿勢再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)
 - [初期地形再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)
 - [チャット記録・再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)
+- [コンテナ記録・再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)
 - [ストレージ統合](docs/STORAGE_INTEGRATION.md)
 - [Paper スモーク検証](docs/PAPER_SMOKE.md)
 - [Developer API（計画）](docs/API.md)
