@@ -69,6 +69,20 @@ class MessagesTest {
     }
 
     @Test
+    fun `エクスポートのプレイヤー向けメッセージは日本語で共通プレフィックスを持つ`() {
+        val completed = Messages.exportCompleted("server.srr", "server.camera.txt", 3, 2)
+
+        assertTrue(completed.startsWith(ServerReplayPrefix.LEGACY))
+        assertTrue(completed.contains("server.srr -> server.camera.txt"))
+        assertTrue(completed.contains("フレーム 3 件 / マーカー 2 件"))
+        assertTrue(Messages.exportUnavailable().contains("利用できません"))
+        assertTrue(Messages.exportLoadFailed().contains("読み込めませんでした"))
+        assertTrue(Messages.exportPathRejected().contains("指定できません"))
+        assertTrue(Messages.exportInvalidArgument("理由").contains("理由"))
+        assertTrue(Messages.exportFailed().contains("失敗しました"))
+    }
+
+    @Test
     fun `リプレイのコンソール向けメッセージは日本語で色コードを含まない`() {
         val messages = listOf(
             ConsoleMessages.replayDisabled(),
