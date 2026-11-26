@@ -65,7 +65,9 @@
 - Paper 1.21.8 build 60 によるリプレイコマンドのスモーク記録（初期 status、start、pause、seek、再開、stop、不正パス拒否、ワールド非改変）。
 - `ReplayBlockPlaybackPlanner` / `ReplayPlaybackTarget` / `BukkitReplayPlaybackTarget`：検証済みのブロック変更をリプレイ専用ワールドへ適用。Paper 1.21.8 + Multiverse-Core 5.8.2 のスモークで配置 / 破壊と元ワールド非改変を確認。
 - `ReplayPlayerPose` / `ReplayPlayerPlaybackPlanner` / `applyPlayers`：スナップショット由来の参加者姿勢だけを検証し、専用ワールドへ適用する第一段。サーバー不要テストのみで、Paper スモークは未実施。
-- ブロック再生とプレイヤー姿勢再生のテスト追加により、合計 184 件のテストが成功。
+- `EntitySnapshot` / `RecordingSnapshot.entities`：v1 形式の `SNAPSHOT` フィールドにプレイヤー以外のエンティティ姿勢を最大 128 体まで追加。旧レコードは空のエンティティ列として読み込む。
+- `ReplayEntityPose` / `ReplayEntityPlaybackPlanner` / `applyEntities`：スナップショット由来のエンティティ姿勢だけを検証し、専用ワールド内で生成・更新・削除する第一段。サーバー不要テストのみで、Paper スモークは未実施。
+- ブロック再生、プレイヤー姿勢再生、エンティティ姿勢再生のテスト追加により、合計 198 件のテストが成功。
 
 ### Fixed
 
@@ -77,4 +79,4 @@
 ### Not implemented
 
 - Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証。
-- ワールド再構築、連続的なプレイヤー移動の記録・補間、エンティティの実再生、チャット / コンテナ / ブロック NBT、デバッガー、解析、Developer API、マルチサーバー対応。ブロックの Paper スモークとプレイヤー姿勢のサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
+- ワールド再構築、連続的なプレイヤー／エンティティ移動の記録・補間、エンティティ AI / NBT / 生成・削除イベント、チャット / コンテナ / ブロック NBT、デバッガー、解析、Developer API、マルチサーバー対応。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢のサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。

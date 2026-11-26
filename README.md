@@ -6,7 +6,7 @@ ServerReplay は、Minecraft サーバー内で発生した出来事を記録・
 
 ## 現在の状態
 
-実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。連続的なプレイヤー移動／エンティティの実再生、E2E、一般提供は主張しません。圧縮、SQLite インデックス、ワールド再構築、デバッガー、解析機能は未実装です。
+実装済みなのは **Phase 0（プロジェクト基盤）**、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、および Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）と、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドです。再生は `replay.enabled: true` で有効化されます。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。連続的なプレイヤー／エンティティ移動、AI、NBT、E2E、一般提供は主張しません。圧縮、SQLite インデックス、ワールド再構築、デバッガー、解析機能は未実装です。
 
 Phase 0 で利用できるもの:
 
@@ -42,13 +42,16 @@ Phase 2 で追加されたもの（サーバー不要テスト済み、Paper ス
 - `ReplayStateProjector`：スナップショットへ参加・退出・ブロック配置／破壊を適用した状態を導出
 - `ReplayPlayerPose` / `ReplayPlayerPlaybackPlanner`：スナップショット由来の参加者姿勢だけを検証し、決定的な順序で計画（サーバー不要テスト済み、Paper スモーク未実施）
 - `applyPlayers`：参加者がリプレイ専用ワールドにいる場合だけ Bukkit 公開 API で姿勢を適用（Paper スモーク未実施）
+- `EntitySnapshot`：スナップショットにプレイヤー以外のエンティティ姿勢を追加する v1 互換のキー（最大 128 体）
+- `ReplayEntityPose` / `ReplayEntityPlaybackPlanner`：エンティティ姿勢だけを検証し、種別と UUID の昇順で計画（サーバー不要テスト済み、Paper スモーク未実施）
+- `applyEntities`：専用ワールド内だけでエンティティを生成・更新し、reset で削除（Paper スモーク未実施）
 - `ReplayPaths`：利用者指定のファイル名を検証し、記録ディレクトリ配下へ解決
 - `ReplayRunner`：注入された単調時計でセッションを進め、一時停止・停止・シークを管理
 - `replay.*` 設定の型付き検証と、リプレイ用の日本語メッセージ
 - `ReplayService` / `ReplayScheduler`：非同期読み込み、再生更新タスク、一時停止・再開・停止・シーク
 - `ReplayModule`：設定に応じたモジュール初期化と停止時のタスク解除
 - `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
-- 全 184 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
+- 全 198 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
 
 ## 必要環境
 
@@ -119,6 +122,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 - [ブロック再生設計（第一段実装済み）](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)
 - [ブロック再生 Paper スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)
 - [プレイヤー姿勢再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)
+- [エンティティ姿勢再生設計（第一段実装済み・スモーク未実施）](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)
 - [ストレージ統合](docs/STORAGE_INTEGRATION.md)
 - [Paper スモーク検証](docs/PAPER_SMOKE.md)
 - [Developer API（計画）](docs/API.md)
