@@ -594,6 +594,14 @@ class ReplayService(
             }
         }
 
+        val containers = when (val planned = ReplayContainerPlaybackPlanner.plan(state)) {
+            is ReplayContainerPlaybackPlanResult.Success -> planned.containers
+            is ReplayContainerPlaybackPlanResult.Failure -> {
+                logger.warning(ConsoleMessages.replayContainerPlaybackFailed(planned.reason))
+                return false
+            }
+        }
+
         val chats = when (val planned = ReplayChatPlaybackPlanner.plan(events, state.world)) {
             is ReplayChatPlaybackPlanResult.Success -> planned.messages
             is ReplayChatPlaybackPlanResult.Failure -> {
@@ -610,6 +618,20 @@ class ReplayService(
             }
             is ReplayPlaybackResult.Failure -> {
                 logger.warning(ConsoleMessages.replayPlaybackFailed(applied.reason))
+                return false
+            }
+        }
+
+        when (val applied = playbackTarget.applyContainers(world, containers)) {
+            is ReplayPlaybackResult.Success -> {
+                if (applied.appliedCount > 0) {
+                    logger.info(
+                        ConsoleMessages.replayContainerPlaybackApplied(world.worldName, applied.appliedCount),
+                    )
+                }
+            }
+            is ReplayPlaybackResult.Failure -> {
+                logger.warning(ConsoleMessages.replayContainerPlaybackFailed(applied.reason))
                 return false
             }
         }

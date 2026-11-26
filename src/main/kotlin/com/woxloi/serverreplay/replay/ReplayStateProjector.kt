@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.replay
 
+import com.woxloi.serverreplay.recording.ContainerSnapshot
 import com.woxloi.serverreplay.recording.EntitySnapshot
 import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
@@ -42,6 +43,11 @@ object ReplayStateProjector {
             terrain[positionOf(block)] = block.type
         }
 
+        val containers = LinkedHashMap<ReplayBlockPosition, ReplayContainerState>()
+        snapshot.containers.forEach { container ->
+            containers[positionOf(container)] = containerState(container)
+        }
+
         val blocks = LinkedHashMap<ReplayBlockPosition, String?>()
         var applied = 0
         var ignored = 0
@@ -82,6 +88,9 @@ object ReplayStateProjector {
             }
         }
 
+        // 同じ座標にブロック変更イベントがあれば、初期コンテナの適用は外す。
+        containers.entries.removeAll { it.key in blocks }
+
         return ReplayProjectedState(
             snapshotTimestampNanos = snapshot.timestampNanos,
             world = snapshot.world,
@@ -95,6 +104,7 @@ object ReplayStateProjector {
             appliedEventCount = applied,
             ignoredEventCount = ignored,
             initialTerrain = terrain.toMap(),
+            initialContainers = containers.values.toList(),
         )
     }
 
@@ -134,6 +144,20 @@ object ReplayStateProjector {
         x = block.x,
         y = block.y,
         z = block.z,
+    )
+
+    private fun positionOf(container: ContainerSnapshot): ReplayBlockPosition = ReplayBlockPosition(
+        x = container.x,
+        y = container.y,
+        z = container.z,
+    )
+
+    private fun containerState(container: ContainerSnapshot): ReplayContainerState = ReplayContainerState(
+        position = positionOf(container),
+        type = container.type,
+        items = container.items.map { item ->
+            ReplayContainerItem(slot = item.slot, material = item.material, amount = item.amount)
+        },
     )
 
     private fun position(event: RecordingEvent): ReplayBlockPosition = ReplayBlockPosition(

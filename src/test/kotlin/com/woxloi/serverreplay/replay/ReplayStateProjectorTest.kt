@@ -1,5 +1,7 @@
 package com.woxloi.serverreplay.replay
 
+import com.woxloi.serverreplay.recording.ContainerItemSnapshot
+import com.woxloi.serverreplay.recording.ContainerSnapshot
 import com.woxloi.serverreplay.recording.EntitySnapshot
 import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
@@ -237,6 +239,44 @@ class ReplayStateProjectorTest {
         assertTrue(state.blockChanges.isEmpty())
     }
 
+    @Test
+    fun `スナップショットのコンテナ初期状態を保持する`() {
+        val state = ReplayStateProjector.project(
+            snapshot(
+                containers = listOf(
+                    ContainerSnapshot(
+                        1, 63, -2, "CHEST",
+                        listOf(ContainerItemSnapshot(0, "DIRT", 8)),
+                    ),
+                ),
+            ),
+            emptyList(),
+        )
+
+        assertEquals(1, state.initialContainers.size)
+        assertEquals(ReplayBlockPosition(1, 63, -2), state.initialContainers.single().position)
+        assertEquals("CHEST", state.initialContainers.single().type)
+        assertEquals(8, state.initialContainers.single().items.single().amount)
+    }
+
+    @Test
+    fun `同じ座標のブロック変更はコンテナ初期状態から外す`() {
+        val state = ReplayStateProjector.project(
+            snapshot(
+                containers = listOf(
+                    ContainerSnapshot(
+                        1, 63, 2, "CHEST",
+                        listOf(ContainerItemSnapshot(0, "DIRT", 8)),
+                    ),
+                ),
+            ),
+            listOf(place(1L, 20L, "STONE", 1, 63, 2)),
+        )
+
+        assertTrue(state.initialContainers.isEmpty())
+        assertEquals("STONE", state.blockChanges[ReplayBlockPosition(1, 63, 2)])
+    }
+
     private fun player(name: String) = PlayerSnapshot(
         uuid = "uuid-$name",
         name = name,
@@ -251,7 +291,8 @@ class ReplayStateProjectorTest {
         players: List<PlayerSnapshot> = listOf(player("a"), player("b")),
         entities: List<EntitySnapshot> = emptyList(),
         terrain: List<TerrainBlockSnapshot> = emptyList(),
-    ) = RecordingSnapshot(10L, "world", 100L, true, false, players, entities, terrain)
+        containers: List<ContainerSnapshot> = emptyList(),
+    ) = RecordingSnapshot(10L, "world", 100L, true, false, players, entities, terrain, containers)
 
     private fun join(
         sequence: Long,

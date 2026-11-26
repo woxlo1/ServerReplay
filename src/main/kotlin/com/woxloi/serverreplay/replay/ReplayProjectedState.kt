@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.replay
 
+import com.woxloi.serverreplay.recording.ContainerSnapshot
 import com.woxloi.serverreplay.recording.TerrainBlockSnapshot
 
 /**
@@ -46,6 +47,9 @@ data class ReplayProjectedState(
 
     /** スナップショットに記録された初期地形の座標ごとのブロック種別。 */
     val initialTerrain: Map<ReplayBlockPosition, String> = emptyMap(),
+
+    /** スナップショットに記録されたコンテナ初期状態。同じ座標のブロック変更は除外済み。 */
+    val initialContainers: List<ReplayContainerState> = emptyList(),
 ) {
     init {
         require(world.isNotBlank()) { "投影状態のワールド名は空にできません。" }
@@ -53,6 +57,12 @@ data class ReplayProjectedState(
         require(ignoredEventCount >= 0) { "無視イベント数は 0 以上でなければなりません。" }
         require(initialTerrain.size <= TerrainBlockSnapshot.MAX_PER_SNAPSHOT) {
             "投影状態の初期地形が上限を超えています: ${initialTerrain.size}"
+        }
+        require(initialContainers.size <= ContainerSnapshot.MAX_PER_SNAPSHOT) {
+            "投影状態のコンテナが上限を超えています: ${initialContainers.size}"
+        }
+        require(initialContainers.sumOf { it.items.size } <= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
+            "投影状態のコンテナアイテムが上限を超えています。"
         }
     }
 }
