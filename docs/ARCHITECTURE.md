@@ -75,7 +75,7 @@ ServerReplay
 
 ## パッケージの追加状況
 
-`recording` とその下の `format` / `storage` は Phase 1 で追加済みです。`replay` は Phase 2 のサーバー不要コアとして追加済みです。タイムライン、再生カーソル、スナップショット索引、再生セッション、状態投影は独立パッケージではなく `replay` に配置しています。`debugger` は Phase 3 のサーバー不要コアとして追加済みで、`/sr debug` から保存済みファイルを明示指定して検査できます。
+`recording` とその下の `format` / `storage` は Phase 1 で追加済みです。`replay` は Phase 2 のサーバー不要コアとして追加済みです。タイムライン、再生カーソル、スナップショット索引、再生セッション、状態投影は独立パッケージではなく `replay` に配置しています。`debugger` は Phase 3 のサーバー不要コアとして追加済みで、`/sr debug` から保存済みファイルを明示指定して検査できます。`camera` は Phase 6 のサーバー不要コアとして追加済みで、スナップショット姿勢から経路を組み、決定論的な `.camera.txt` を書き出します。
 
 | パッケージ | 担当フェーズ | 状況 | 目的 |
 |---|---|---|---|
@@ -84,6 +84,7 @@ ServerReplay
 | `debugger` | Phase 3 | コアと `/sr debug` 接続済み | Event Trace、Breakpoint、Inspector、安全なファイル読み込み（UI 未接続） |
 | `world` | Phase 4 | 未追加 | 隔離環境でのワールド再構築 |
 | `analytics` / `combat` | Phase 5 | 未追加 | 統計とヒートマップ |
-| `camera` / `search` | Phase 6 | 未追加 | カメラワークと検索 |
+| `camera` | Phase 6 | サーバー不要コア追加済み | スナップショット由来のカメラ経路、シネマティック文書、決定論的テキストエクスポート（コマンド／UI 未接続） |
+| `search` | Phase 6 | 未追加 | 記録の高度検索 |
 | `api` | Phase 7 | 未追加 | 外部プラグイン向け公開 API |
 | `integration` | Phase 8 | 未追加 | マルチサーバー連携 |
