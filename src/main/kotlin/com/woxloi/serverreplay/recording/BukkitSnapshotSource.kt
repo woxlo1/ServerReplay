@@ -3,6 +3,7 @@ package com.woxloi.serverreplay.recording
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.World
+import org.bukkit.block.Container
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import kotlin.math.floor
@@ -46,6 +47,7 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             .take(EntitySnapshot.MAX_PER_SNAPSHOT)
             .toList()
         val terrain = terrainPatch(terrainOrigin(world))
+        val containers = containerSnapshots(world, terrain)
         return RecordingSnapshot(
             timestampNanos = System.nanoTime(),
             world = world.name,
@@ -55,6 +57,7 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             players = players,
             entities = entities,
             terrain = terrain,
+            containers = containers,
         )
     }
 
@@ -99,6 +102,52 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             }
         }
         return blocks
+    }
+
+    /**
+     * 初期地形パッチ内のコンテナだけを読み取る。
+     *
+     * NBT やアイテムメタデータには触れず、公開 API のスロット・種別・個数だけを不変データへ変換する。
+     * 個別のブロックで例外が出てもスナップショット全体は破棄しない。
+     */
+    private fun containerSnapshots(
+        world: World,
+        terrain: List<TerrainBlockSnapshot>,
+    ): List<ContainerSnapshot> {
+        val positions = terrain.map { Triple(it.x, it.y, it.z) }.distinct()
+            .sortedWith(compareBy<Triple<Int, Int, Int>> { it.second }.thenBy { it.first }.thenBy { it.third })
+        val containers = ArrayList<ContainerSnapshot>()
+        var totalItems = 0
+        for ((x, y, z) in positions) {
+            if (containers.size >= ContainerSnapshot.MAX_PER_SNAPSHOT) break
+            val container = try {
+                world.getBlockAt(x, y, z).state
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            if (container !is Container) continue
+
+            val items = ArrayList<ContainerItemSnapshot>()
+            try {
+                container.inventory.contents.forEachIndexed { slot, item ->
+                    if (item == null || !item.type.isItem) return@forEachIndexed
+                    if (items.size >= ContainerSnapshot.MAX_ITEMS_PER_CONTAINER) return@forEachIndexed
+                    if (totalItems + items.size >= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
+                        return@forEachIndexed
+                    }
+                    items += ContainerItemSnapshot(slot, item.type.name, item.amount)
+                }
+            } catch (_: RuntimeException) {
+                continue
+            } catch (_: LinkageError) {
+                continue
+            }
+            containers += ContainerSnapshot(x, y, z, container.type.name, items.toList())
+            totalItems += items.size
+        }
+        return containers.toList()
     }
 
     private fun entitySnapshot(

@@ -37,5 +37,10 @@ data class TerrainBlockSnapshot(
         const val MAX_Y = 319
 
         private val TYPE_PATTERN = Regex("^[A-Z][A-Z0-9_]*$")
+
+        fun isValidCoordinate(x: Int, y: Int, z: Int): Boolean =
+            x in MIN_COORDINATE..MAX_COORDINATE &&
+                z in MIN_COORDINATE..MAX_COORDINATE &&
+                y in MIN_Y..MAX_Y
     }
 }
