@@ -52,6 +52,9 @@ data class ReplayProjectedState(
     /** スナップショットに記録されたコンテナ初期状態。同じ座標のブロック変更は除外済み。 */
     val initialContainers: List<ReplayContainerState> = emptyList(),
 
+    /** コンテナ操作イベントの座標ごとの最新内容。同じ座標のブロック変更は除外済み。 */
+    val containerChanges: List<ReplayContainerState> = emptyList(),
+
     /** スナップショットに記録された看板初期状態。同じ座標のブロック変更は除外済み。 */
     val initialSigns: List<ReplaySignState> = emptyList(),
 ) {
@@ -67,6 +70,12 @@ data class ReplayProjectedState(
         }
         require(initialContainers.sumOf { it.items.size } <= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
             "投影状態のコンテナアイテムが上限を超えています。"
+        }
+        require(containerChanges.size <= ContainerSnapshot.MAX_PER_SNAPSHOT) {
+            "投影状態のコンテナ変更が上限を超えています: ${containerChanges.size}"
+        }
+        require(containerChanges.sumOf { it.items.size } <= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
+            "投影状態のコンテナ変更アイテムが上限を超えています。"
         }
         require(initialSigns.size <= SignSnapshot.MAX_PER_SNAPSHOT) {
             "投影状態の看板が上限を超えています: ${initialSigns.size}"

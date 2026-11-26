@@ -392,6 +392,15 @@ class BukkitReplayPlaybackTarget(
     }
 
     /**
+     * コンテナ操作イベントを適用する。
+     * 初期コンテナと同じ公開 API の全スロット置換を使い、履歴は残さない。
+     */
+    override fun applyContainerChanges(
+        world: ReplayWorldId,
+        changes: List<ReplayContainerState>,
+    ): ReplayPlaybackResult = applyContainers(world, changes)
+
+    /**
      * 看板の 4 行を記録内容へ置き換える。
      *
      * NBT、テキスト装飾、裏面には触れない。書き込み前に種別と行を解決し、
