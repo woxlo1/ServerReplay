@@ -20,6 +20,7 @@ class CommandModule(
     private val debugSource: DebugSessionSource? = null,
     private val cameraSessionSource: CameraSessionSource? = null,
     private val cinematicExportTarget: CinematicExportTarget? = null,
+    private val analyticsSource: AnalyticsSessionSource? = null,
 ) : ServerReplayModule {
 
     override val name = "command"
@@ -40,6 +41,7 @@ class CommandModule(
             debugSource,
             cameraSessionSource,
             cinematicExportTarget,
+            analyticsSource,
         )
         registered.setExecutor(handler)
         registered.tabCompleter = handler
