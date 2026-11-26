@@ -1,11 +1,14 @@
 package com.woxloi.serverreplay.replay
 
+import com.woxloi.serverreplay.recording.TerrainBlockSnapshot
+
 /**
  * スナップショットと記録済みイベントから導いたサーバー不要の状態。
  *
  * 実ワールドを保持せず、記録に存在する情報だけを不変データとして保持する。
  * [blockChanges] の null は破壊済み、文字列は配置されたブロック種別を表す。
  * [entityPoses] は UUID 文字列をキーにしたスナップショット由来の静的な姿勢。
+ * [initialTerrain] はスナップショット由来の局所的な床面で、イベント変更より先に適用する。
  */
 data class ReplayProjectedState(
     /** 起点となったスナップショットの記録時刻（ナノ秒）。 */
@@ -40,10 +43,16 @@ data class ReplayProjectedState(
 
     /** 適用対象外として無視したイベント数。 */
     val ignoredEventCount: Int,
+
+    /** スナップショットに記録された初期地形の座標ごとのブロック種別。 */
+    val initialTerrain: Map<ReplayBlockPosition, String> = emptyMap(),
 ) {
     init {
         require(world.isNotBlank()) { "投影状態のワールド名は空にできません。" }
         require(appliedEventCount >= 0) { "適用イベント数は 0 以上でなければなりません。" }
         require(ignoredEventCount >= 0) { "無視イベント数は 0 以上でなければなりません。" }
+        require(initialTerrain.size <= TerrainBlockSnapshot.MAX_PER_SNAPSHOT) {
+            "投影状態の初期地形が上限を超えています: ${initialTerrain.size}"
+        }
     }
 }
