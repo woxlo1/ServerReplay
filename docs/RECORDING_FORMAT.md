@@ -24,6 +24,25 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 その後のスライスで、バッファからディスクへの書き出しを追加しています。
 詳細は [ストレージ統合](STORAGE_INTEGRATION.md) を参照してください。
 
+### `SNAPSHOT` のエンティティ拡張（v1 互換）
+
+`RecordingFormat.VERSION` は `1` のまま、`SNAPSHOT` イベントの `fields` に
+次のキーを追加できるようにしました。
+
+| キー | 内容 |
+|---|---|
+| `entity_count` | エンティティ数（0..128） |
+| `entities[i].uuid` | エンティティ UUID の文字列表現 |
+| `entities[i].type` | `EntityType.name` と一致する大文字の種別名 |
+| `entities[i].x` / `y` / `z` | 有限の座標 |
+| `entities[i].yaw` / `pitch` | 有限の視点（pitch は -90..90） |
+
+エンティティが 0 体のスナップショットでは `entity_count` も含めこれらのキーを
+書き出しません。`RecordingSnapshot.fromFields` はキーが無い旧 v1 レコードを
+`entities = emptyList()` として読み込みます。件数、重複 UUID、種別、数値が不正な
+場合は `IllegalArgumentException` で拒否します。NBT、AI、連続的な移動イベントは
+記録しません。詳細は [エンティティ姿勢再生設計](PHASE2_ENTITY_PLAYBACK_DESIGN.md) を参照してください。
+
 ### このスライスで実装しないもの
 
 - Zstandard 圧縮（現状は未圧縮のまま保存）

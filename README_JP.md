@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）に加え、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドが実装されています。Paper 1.21.8 + Multiverse-Core 5.8.2 のスモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。連続的なプレイヤー移動／エンティティの実再生、E2E、一般提供は主張しません。
+Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）に加え、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドが実装されています。Paper 1.21.8 + Multiverse-Core 5.8.2 のスモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。連続的なプレイヤー／エンティティ移動、AI、NBT、E2E、一般提供は主張しません。
 
 ### 実装済み
 
@@ -64,6 +64,9 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `ReplayStateProjector`：スナップショットへ参加・退出・ブロック配置／破壊を適用した状態を導出。`ReplaySession.stateAt()` から取得可能
 - `ReplayPlayerPose` / `ReplayPlayerPlaybackPlanner`：スナップショット由来の参加者姿勢だけを検証し、決定的な順序で計画（サーバー不要テスト済み、Paper スモーク未実施）
 - `applyPlayers`：参加者がリプレイ専用ワールドにいる場合だけ Bukkit 公開 API で姿勢を適用（Paper スモーク未実施）
+- `EntitySnapshot`：スナップショットにプレイヤー以外のエンティティ姿勢を追加する v1 互換のキー（最大 128 体）
+- `ReplayEntityPose` / `ReplayEntityPlaybackPlanner`：エンティティ姿勢だけを検証し、種別と UUID の昇順で計画（サーバー不要テスト済み、Paper スモーク未実施）
+- `applyEntities`：専用ワールド内だけでエンティティを生成・更新し、reset で削除（Paper スモーク未実施）
 - `ReplayPaths`：利用者指定のファイル名を検証し、記録ディレクトリ配下へ解決
 - `ReplayRunner`：注入された単調時計でセッションを進め、一時停止・停止・シークを管理
 - `ReplayBlockPlaybackPlanner`：累積ブロック変更を検証し、決定論的な適用計画へ変換
@@ -73,9 +76,9 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `ReplayService` / `ReplayScheduler`：非同期読み込み、メインスレッドでの完了反映、再生更新タスク、一時停止・再開・停止・シーク、ブロック適用と清扫
 - `ReplayModule`：設定に応じた初期化と、停止時・再読み込み時のタスク解除
 - `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
-- 全 184 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認し、Paper 1.21.8 + Multiverse-Core 5.8.2 でブロック配置／破壊の実適用を確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
+- 全 198 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認し、Paper 1.21.8 + Multiverse-Core 5.8.2 でブロック配置／破壊の実適用を確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
 
-詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md) を参照してください。
+詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md) を参照してください。
 
 ### 未実装
 
