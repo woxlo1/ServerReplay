@@ -49,6 +49,69 @@ class EventRecorderTest {
     }
 
     @Test
+    fun `コンテナ変更は座標とスロット要約を記録する`() {
+        val session = startedSession(RecordingBuffer(8))
+        val recorder = EventRecorder(session)
+        val items = listOf(
+            ContainerItemSnapshot(0, "DIRT", 4),
+            ContainerItemSnapshot(5, "DIAMOND_SWORD", 1),
+        )
+
+        recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, items)
+
+        val event = session.drain(10).single()
+        assertEquals(EventRecorder.TYPE_CONTAINER_CHANGE, event.type)
+        assertEquals("world", event.world)
+        assertEquals("Alice", event.fields["player"])
+        assertEquals("CHEST", event.fields["block_type"])
+        assertEquals("1", event.fields["x"])
+        assertEquals("63", event.fields["y"])
+        assertEquals("-2", event.fields["z"])
+        assertEquals("2", event.fields["item_count"])
+        assertEquals("0", event.fields["items[0].slot"])
+        assertEquals("DIRT", event.fields["items[0].material"])
+        assertEquals("4", event.fields["items[0].amount"])
+        assertEquals("DIAMOND_SWORD", event.fields["items[1].material"])
+        assertEquals(42L, event.timestampNanos)
+    }
+
+    @Test
+    fun `不正なコンテナ変更は記録しない`() {
+        val session = startedSession(RecordingBuffer(8))
+        val recorder = EventRecorder(session)
+
+        assertFailsWith<IllegalArgumentException> {
+            recorder.containerChange(
+                "Alice", "world", "chest", 1, 63, -2,
+                listOf(ContainerItemSnapshot(0, "DIRT", 4)),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.containerChange(
+                "Alice", "world", "CHEST", 1, 63, -2,
+                listOf(ContainerItemSnapshot(0, "DIRT", 0)),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.containerChange(
+                "Alice", "world", "CHEST", 1, 63, -2,
+                listOf(
+                    ContainerItemSnapshot(0, "DIRT", 1),
+                    ContainerItemSnapshot(0, "STONE", 1),
+                ),
+            )
+        }
+        recorder.containerChange(
+            "Alice", "world", "CHEST", 1, 63, -2,
+            listOf(ContainerItemSnapshot(0, "DIRT", 4)),
+        )
+
+        val events = session.drain(10)
+        assertEquals(listOf(0L), events.map { it.sequence })
+        assertEquals("4", events.single().fields["items[0].amount"])
+    }
+
+    @Test
     fun `チャット本文を発言者とワールドとともに記録する`() {
         val session = startedSession(RecordingBuffer(8))
         val recorder = EventRecorder(session)

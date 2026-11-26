@@ -43,6 +43,10 @@ object ConsoleMessages {
 
     fun chatRecordingRejectedReason(): String = "チャット本文が不正です。"
 
+    fun containerRecordingRejected(reason: String): String = "コンテナの記録を拒否しました: $reason"
+
+    fun containerRecordingRejectedReason(): String = "コンテナの内容が不正です。"
+
     fun recordingStorageFlushed(path: String, events: Int): String =
         "記録を一時ファイルへフラッシュしました（イベント数: $events）: $path"
 
@@ -260,6 +264,12 @@ object ConsoleMessages {
 
     fun replayContainerPlaybackWrongThread(): String =
         "リプレイのコンテナ再生はメインスレッドで実行する必要があります。"
+
+    fun replayContainerChangePlaybackFailed(reason: String): String =
+        "リプレイのコンテナ変更再生に失敗しました: $reason"
+
+    fun replayContainerChangePlaybackApplied(worldName: String, count: Int): String =
+        "リプレイのコンテナ変更を適用しました: $worldName（件数: $count）"
 
     fun replayContainerWriteFailed(worldName: String): String =
         "リプレイ専用ワールドへのコンテナ書き込みに失敗しました: $worldName"
