@@ -83,6 +83,23 @@ class MessagesTest {
     }
 
     @Test
+    fun `解析と検索のプレイヤー向けメッセージは日本語で共通プレフィックスを持つ`() {
+        val statsHeader = Messages.statsHeader("server.srr", 16, 10, 8)
+        val searchHeader = Messages.searchHeader("server.srr", "hello", 10, 2, true)
+
+        assertTrue(statsHeader.startsWith(ServerReplayPrefix.LEGACY))
+        assertTrue(statsHeader.contains("セル 16"))
+        assertTrue(statsHeader.contains("全イベント 10 件"))
+        assertTrue(Messages.statsCombatUnavailable().contains("なし"))
+        assertTrue(Messages.statsInvalidArgument("理由").contains("理由"))
+        assertTrue(searchHeader.startsWith(ServerReplayPrefix.LEGACY))
+        assertTrue(searchHeader.contains("上限超過 あり"))
+        assertTrue(Messages.searchHit(1000L, 1L, "PLAYER_CHAT", "world", "Alice").contains("1000ms / #1"))
+        assertTrue(Messages.searchOmitted(3).contains("3 件"))
+        assertTrue(Messages.searchUnavailable().contains("利用できません"))
+    }
+
+    @Test
     fun `リプレイのコンソール向けメッセージは日本語で色コードを含まない`() {
         val messages = listOf(
             ConsoleMessages.replayDisabled(),

@@ -27,6 +27,8 @@ class ServerReplayCommandTest {
         assertTrue(messages.any { it.contains("/serverreplay help") })
         assertTrue(messages.any { it.contains("/serverreplay debug") })
         assertTrue(messages.any { it.contains("/serverreplay export") })
+        assertTrue(messages.any { it.contains("/serverreplay stats") })
+        assertTrue(messages.any { it.contains("/serverreplay search") })
         assertEquals(Messages.helpFooter(), messages.lastOrNull())
     }
 
@@ -52,6 +54,34 @@ class ServerReplayCommandTest {
             FakeCommand(),
             "sr",
             arrayOf("export", "server.srr"),
+        )
+
+        assertTrue(result)
+        assertTrue(messages.any { it.contains("権限") })
+    }
+
+    @Test
+    fun `stats サブコマンドの権限チェックを呼び出す`() {
+        val messages = mutableListOf<String>()
+        val result = newCommand().onCommand(
+            deniedSender(messages),
+            FakeCommand(),
+            "sr",
+            arrayOf("stats", "server.srr"),
+        )
+
+        assertTrue(result)
+        assertTrue(messages.any { it.contains("権限") })
+    }
+
+    @Test
+    fun `search サブコマンドの権限チェックを呼び出す`() {
+        val messages = mutableListOf<String>()
+        val result = newCommand().onCommand(
+            deniedSender(messages),
+            FakeCommand(),
+            "sr",
+            arrayOf("search", "server.srr", "hello"),
         )
 
         assertTrue(result)
