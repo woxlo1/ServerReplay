@@ -1,12 +1,13 @@
-# Phase 5 解析／コンバット／ヒートマップ／検索設計（サーバー不要コア）
+# Phase 5 解析／コンバット／ヒートマップ／検索設計（コアと `/sr stats` / `/sr search` 接続）
 
 ## 目的
 
-Phase 5 の第一段として、保存済みリプレイのタイムラインだけを根拠に、参加者統計、ブロック統計、
-ヒートマップ、検索をサーバーなしで実行できるコアを追加する。コンバットは将来の記録契約だけを
-定義し、現行 recorder が発行しないため、実記録があると主張しない。
+Phase 5 のサーバー不要コアとして、保存済みリプレイのタイムラインだけを根拠に、参加者統計、
+ブロック統計、ヒートマップ、検索を実行できるようにする。加えて、保存済み `.srr` を明示指定する
+`/sr stats` と `/sr search` を接続する。コンバットは将来の記録契約だけを定義し、
+現行 recorder が発行しないため、実記録があると主張しない。
 
-コマンド、UI、実サーバー、SQLite インデックス、圧縮、チャンク分割、改ざん検証、
+UI、実サーバー、SQLite インデックス、圧縮、チャンク分割、改ざん検証、
 E2E、一般提供は含まない。
 
 ## 基本方針
@@ -24,7 +25,7 @@ E2E、一般提供は含まない。
 
 | パッケージ | クラス | 役割 |
 |---|---|---|
-| `analytics` | `AnalyticsLimits` | 文字列、座標、セル尺寸、結果件数の上限と検証 |
+| `analytics` | `AnalyticsLimits` | 文字列、座標、セルサイズ、結果件数の上限と検証 |
 | `analytics` | `ReplayParticipantStats` | 参加者ごとの参加・退出・チャット・ブロック・コンテナ回数 |
 | `analytics` | `ReplayBlockStats` | ブロック種別ごとの破壊・設置回数 |
 | `analytics` | `ReplayHeatmapCell` | ワールドと丸め座標をキーにした破壊・設置回数 |
@@ -36,6 +37,8 @@ E2E、一般提供は含まない。
 | `search` | `SearchLimits` / `ReplaySearchQuery` | 検索条件の上限と検証 |
 | `search` | `ReplaySearchHit` / `ReplaySearchResult` | 経過時刻付きの検索結果 |
 | `search` | `ReplaySearchEngine` | タイムラインを走査する検索器 |
+| `command` | `AnalyticsSessionSource` / `AnalyticsSessionResult` / `ReplayFileAnalyticsSessionSource` | 解析・検索対象の読み込み境界。正規化済みパスだけを開き、失敗を分類 |
+| `command` | `StatsSubcommand` / `SearchSubcommand` | `serverreplay.status` 権限、引数検証、解析・検索、日本語表示 |
 
 ## 解析契約
 
@@ -99,13 +102,35 @@ E2E、一般提供は含まない。
 | 検索文字列 | 128 文字、空不可、制御文字不可 |
 | 検索条件の名前 | 64 文字 |
 | 検索結果 | 既定 32 件、最大 128 件 |
-| ヒートマップセル尺寸 | 1〜256、既定 16 |
+| ヒートマップセルサイズ | 1〜256、既定 16 |
+| コマンドの表示件数 | 参加者／ブロック／ヒートマップ／検索の各セクション 5 件 |
 
-上限超過は黙って捨てず、それぞれの overflow または `truncated` で明示する。
+上限超過は黙って捨てず、それぞれの overflow、`truncated`、または省略件数で明示する。
+
+## コマンド接続
+
+`/sr stats <file> [cell-size]` と `/sr search <file> <text> [limit]` を追加した。
+どちらも `serverreplay.status` 権限を要求し、既存の `ReplayService` と再生カーソルを変更しない。
+
+`stats` は引数 1〜2 個だけを受け付け、`cell-size` は 1〜256（省略時 16）である。
+`search` は引数 2〜3 個だけを受け付け、検索文字列は 1〜128 文字で、制御文字と
+`§` を拒否する。`limit` は 1〜128（省略時 32）である。
+
+入力は `AnalyticsSessionSource` 経由で `ReplayPaths.resolve` と `ReplayFileLoader` だけを使う。
+パス拒否と読み込み失敗を別の結果型で分類し、内部例外の本文は利用者へ渡さない。
+表示は各セクション最大 5 件で、残りは追加件数または省略件数として日本語で返す。
+コンバット契約が記録に無い場合は「コンバット記録: なし」を返し、実記録を主張しない。
+
+| クラス | 役割 |
+|---|---|
+| `AnalyticsSessionSource` / `AnalyticsSessionResult` | 解析・検索対象の読み込み境界 |
+| `ReplayFileAnalyticsSessionSource` | `ReplayPaths` と `ReplayFileLoader` を使う実装 |
+| `StatsSubcommand` | 権限・引数・解析結果とコンバット状況の日本語表示 |
+| `SearchSubcommand` | 権限・引数・検索結果と省略件数の日本語表示 |
 
 ## 対象外
 
-- 解析／検索のコマンド接続、UI、ダッシュボード、グラフ描画。
+- 解析／検索の UI、ダッシュボード、グラフ描画。
 - コンバットイベントの実記録、ダメージ源のサーバー取得、NMS、パケット。
 - エンティティ AI / NBT、完全なインベントリ履歴、全ワールド再構築。
 - SQLite インデックス、Zstandard 圧縮、チャンク分割、改ざん検証、大規模最適化。
@@ -119,15 +144,17 @@ Windows の非 ASCII パス問題を避けるため、Gradle は
 `C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` の junction 経由で実行した。
 
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' compileKotlin --console=plain --no-daemon`
-  → ブロッキングな構文エラー修正後の実行は `BUILD SUCCESSFUL in 19s`。
+  → `BUILD SUCCESSFUL in 19s`。
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' compileKotlin compileTestKotlin --console=plain --no-daemon`
-  → 最終再実行は `BUILD SUCCESSFUL in 10s`（up-to-date）。
+  → `BUILD SUCCESSFUL in 22s`。
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' test --rerun-tasks --console=plain --no-daemon`
-  → 初回はテスト期待値の誤りで 2 件失敗。修正後の最終実行は
-  `BUILD SUCCESSFUL in 1m 12s`、`TESTS=330 FAILURES=0 ERRORS=0 SKIPPED=0 XML_FILES=54`。
+  → 検索時刻の期待値誤りで 1 件失敗したため修正し、最終再実行は
+  `BUILD SUCCESSFUL in 43s`、`TESTS=351 FAILURES=0 ERRORS=0 SKIPPED=0 XML_FILES=57`。
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' build --console=plain --no-daemon`
-  → `BUILD SUCCESSFUL in 10s`（`verifyJarContents` と `check` を含む）。
-- `git diff --check` → 差分警告なし。
+  → `BUILD SUCCESSFUL in 11s`（`verifyJarContents` と `check` を含む）。
+- `git diff --check` → exit 0（差分警告なし）。
 
-追加したサーバー不要テストは 14 件（解析 6、コンバット 3、検索 5）である。
+サーバー不要テストはコア 14 件とコマンド接続 21 件を追加し、合計 351 件が成功した。
+コマンド接続 21 件の内訳は、`StatsSubcommand` 7、`SearchSubcommand` 8、
+`ReplayFileAnalyticsSessionSource` 3、`ServerReplayCommand` 2、`Messages` 1 である。
 実サーバー、Bukkit mock、ブラウザ、E2E、フル統合スイート、in-game コマンドは未実施である。
