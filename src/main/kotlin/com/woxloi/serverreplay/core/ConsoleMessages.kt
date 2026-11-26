@@ -270,6 +270,35 @@ object ConsoleMessages {
     fun replayContainerMaterialNotItem(material: String): String =
         "記録されたアイテム種別はアイテムではありません: $material"
 
+    fun replaySignTooMany(count: Int, max: Int): String =
+        "看板が上限を超えています（件数: $count / 上限: $max）。"
+
+    fun replaySignPositionInvalid(x: Int, y: Int, z: Int): String =
+        "記録された看板座標が範囲外です: ($x, $y, $z)"
+
+    fun replaySignTypeInvalid(type: String): String =
+        "記録された看板種別が不正です: $type"
+
+    fun replaySignLineInvalid(line: Int): String =
+        "記録された看板の $line 行目が不正です。"
+
+    fun replaySignInvalid(): String = "記録された看板の行が不正です。"
+
+    fun replaySignLinesTooMany(count: Int, max: Int): String =
+        "看板の行数が上限を超えています（行数: $count / 上限: $max）。"
+
+    fun replaySignPlaybackFailed(reason: String): String =
+        "リプレイの看板再生に失敗しました: $reason"
+
+    fun replaySignPlaybackApplied(worldName: String, count: Int): String =
+        "リプレイの看板初期状態を適用しました: $worldName（件数: $count）"
+
+    fun replaySignPlaybackWrongThread(): String =
+        "リプレイの看板再生はメインスレッドで実行する必要があります。"
+
+    fun replaySignWriteFailed(worldName: String): String =
+        "リプレイ専用ワールドへの看板書き込みに失敗しました: $worldName"
+
     fun replayReloadStopped(): String = "設定の再読み込みに伴いリプレイを停止しました。"
 
     fun replayCorruptReason(): String = "記録形式が不正です。"
