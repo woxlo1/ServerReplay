@@ -4,6 +4,7 @@ import com.woxloi.serverreplay.core.ConsoleMessages
 import com.woxloi.serverreplay.core.Messages
 import com.woxloi.serverreplay.core.PluginLogger
 import com.woxloi.serverreplay.core.ServerReplayConfig
+import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.format.RecordingFormatException
 import java.io.File
 import java.nio.file.Files
@@ -542,7 +543,7 @@ class ReplayService(
     /** フレームを表示する前に、専用ワールドが有効ならブロック変更を適用する。 */
     private fun handleFrame(frame: ReplayFrame, state: ReplayProjectedState?) {
         val world = activeWorld?.id
-        if (world != null && !applyPlayback(world, state)) {
+        if (world != null && !applyPlayback(world, state, frame.events)) {
             failPlayback()
             return
         }
@@ -558,11 +559,16 @@ class ReplayService(
                 return false
             }
         }
-        return applyPlayback(world, state)
+        // seek は過去のチャットを再表示しないため events を渡さない。
+        return applyPlayback(world, state, emptyList())
     }
 
-    /** 投影状態を検証し、専用ワールドへ適用する。失敗時は 1 件も適用しない。 */
-    private fun applyPlayback(world: ReplayWorldId, state: ReplayProjectedState?): Boolean {
+    /** 投影状態とフレーム内のチャットを検証し、専用ワールドへ適用する。失敗時は 1 件も適用しない。 */
+    private fun applyPlayback(
+        world: ReplayWorldId,
+        state: ReplayProjectedState?,
+        events: List<RecordingEvent>,
+    ): Boolean {
         if (state == null) return true
 
         val changes = when (val planned = ReplayBlockPlaybackPlanner.plan(state)) {
@@ -584,6 +590,14 @@ class ReplayService(
             is ReplayEntityPlaybackPlanResult.Success -> planned.poses
             is ReplayEntityPlaybackPlanResult.Failure -> {
                 logger.warning(ConsoleMessages.replayEntityPlaybackFailed(planned.reason))
+                return false
+            }
+        }
+
+        val chats = when (val planned = ReplayChatPlaybackPlanner.plan(events, state.world)) {
+            is ReplayChatPlaybackPlanResult.Success -> planned.messages
+            is ReplayChatPlaybackPlanResult.Failure -> {
+                logger.warning(ConsoleMessages.replayChatPlaybackFailed(planned.reason))
                 return false
             }
         }
@@ -617,10 +631,24 @@ class ReplayService(
                 logger.info(
                     ConsoleMessages.replayEntityPlaybackApplied(world.worldName, applied.appliedCount),
                 )
-                return true
             }
             is ReplayPlaybackResult.Failure -> {
                 logger.warning(ConsoleMessages.replayEntityPlaybackFailed(applied.reason))
+                return false
+            }
+        }
+
+        when (val applied = playbackTarget.applyChat(world, chats)) {
+            is ReplayPlaybackResult.Success -> {
+                if (applied.appliedCount > 0) {
+                    logger.info(
+                        ConsoleMessages.replayChatPlaybackApplied(world.worldName, applied.appliedCount),
+                    )
+                }
+                return true
+            }
+            is ReplayPlaybackResult.Failure -> {
+                logger.warning(ConsoleMessages.replayChatPlaybackFailed(applied.reason))
                 return false
             }
         }
