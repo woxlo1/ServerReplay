@@ -9,7 +9,7 @@ softdepend: [Multiverse-Core]
 commands:
   serverreplay:
     description: 'ServerReplay のコマンド'
-    usage: '/<command> [help|reload|status|replay|debug]'
+    usage: '/<command> [help|reload|status|replay|debug|export]'
     aliases: [sr]
 permissions:
   serverreplay.admin:

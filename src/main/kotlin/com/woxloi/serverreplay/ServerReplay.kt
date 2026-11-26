@@ -1,6 +1,8 @@
 package com.woxloi.serverreplay
 
 import com.woxloi.serverreplay.command.CommandModule
+import com.woxloi.serverreplay.command.ReplayFileCameraSessionSource
+import com.woxloi.serverreplay.command.ReplayFileCinematicExportTarget
 import com.woxloi.serverreplay.command.ReplayFileDebugSessionSource
 import com.woxloi.serverreplay.core.ConfigManager
 import com.woxloi.serverreplay.core.ConsoleMessages
@@ -38,6 +40,7 @@ class ServerReplay : JavaPlugin() {
 
         var lastLoggedNanos = -1L
         val recordsDirectory = File(dataFolder, RECORD_DIRECTORY)
+        val recordsPath = recordsDirectory.toPath()
         val replayService = ReplayService(
             scheduler = BukkitReplayScheduler(this),
             configProvider = { configManager.current() },
@@ -72,7 +75,9 @@ class ServerReplay : JavaPlugin() {
                 manager,
                 replayService,
                 logger,
-                ReplayFileDebugSessionSource(recordsDirectory.toPath()),
+                ReplayFileDebugSessionSource(recordsPath),
+                ReplayFileCameraSessionSource(recordsPath),
+                ReplayFileCinematicExportTarget(recordsPath),
             ),
         )
 

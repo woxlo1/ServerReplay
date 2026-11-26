@@ -123,6 +123,26 @@ object Messages {
 
     fun debugMatchedBreakpoints(count: Int): String = withPrefix("一致ブレークポイント: $count 件")
 
+    fun exportUnavailable(): String = withPrefix("カメラエクスポート機能を利用できません。")
+
+    fun exportLoadFailed(): String = withPrefix("エクスポート対象のリプレイを読み込めませんでした。")
+
+    fun exportPathRejected(): String = withPrefix("エクスポート対象のファイルを指定できません。")
+
+    fun exportInvalidArgument(reason: String): String = withPrefix("エクスポートの引数が不正です: $reason")
+
+    fun exportFailed(): String = withPrefix("カメラエクスポートに失敗しました。")
+
+    fun exportCompleted(
+        inputFileName: String,
+        outputFileName: String,
+        frameCount: Int,
+        markerCount: Int,
+    ): String = withPrefix(
+        "カメラエクスポート完了: $inputFileName -> $outputFileName / " +
+            "フレーム $frameCount 件 / マーカー $markerCount 件",
+    )
+
     private fun replayStateLabel(state: ReplayState): String = when (state) {
         ReplayState.IDLE -> "未再生"
         ReplayState.PLAYING -> "再生中"

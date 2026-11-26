@@ -18,6 +18,8 @@ class ServerReplayCommand(
     logger: PluginLogger,
     version: String,
     debugSource: DebugSessionSource? = null,
+    cameraSessionSource: CameraSessionSource? = null,
+    cinematicExportTarget: CinematicExportTarget? = null,
 ) : CommandExecutor, TabCompleter {
 
     private val environment = CommandEnvironment(version, configManager, moduleManager, replayService)
@@ -28,8 +30,9 @@ class ServerReplayCommand(
         val status = StatusSubcommand()
         val replay = ReplaySubcommand(replayService)
         val debug = DebugSubcommand(debugSource)
+        val export = ExportSubcommand(cameraSessionSource, cinematicExportTarget)
         // Help は registry の構築結果を参照するため、遅延取得で循環を解消する。
-        registry = SubcommandRegistry(listOf(HelpSubcommand { registry }, reload, status, replay, debug))
+        registry = SubcommandRegistry(listOf(HelpSubcommand { registry }, reload, status, replay, debug, export))
     }
 
     override fun onCommand(
