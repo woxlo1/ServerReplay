@@ -3,22 +3,28 @@
 package com.woxloi.serverreplay.recording
 
 import com.woxloi.serverreplay.core.ConsoleMessages
+import org.bukkit.block.Container
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockPlaceEvent
+import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryCloseEvent
+import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.player.AsyncPlayerChatEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.inventory.Inventory
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
  * Bukkit のイベントを受け取り、[EventRecorder] を通じて記録するリスナー。
  *
  * ライブな Bukkit オブジェクトはここで文字列と整数へ変換し、
- * バッファや将来の保存処理へは渡さない。ブロックと参加・退出は main スレッドで動作する。
+ * バッファや将来の保存処理へは渡さない。ブロック、コンテナ、参加・退出は main スレッドで動作する。
  * チャットは非同期イベントのため、値だけを main スレッドへ渡してから記録する。
+ * コンテナはクリック／ドラッグの既定操作後に内容を読むため、次の tick へ移送する。
  */
 class RecordingListener(
     private val recorder: EventRecorder,
@@ -91,6 +97,76 @@ class RecordingListener(
             block.x,
             block.y,
             block.z,
+        )
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onInventoryClick(event: InventoryClickEvent) {
+        // InventoryClickEvent は既定操作の前に発火するため、次の tick で確定後の内容を読む。
+        scheduleContainerCapture(event.view.topInventory, event.whoClicked.name)
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onInventoryDrag(event: InventoryDragEvent) {
+        scheduleContainerCapture(event.view.topInventory, event.whoClicked.name)
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onInventoryClose(event: InventoryCloseEvent) {
+        captureContainer(event.view.topInventory, event.player.name)
+    }
+
+    private fun scheduleContainerCapture(inventory: Inventory, playerName: String) {
+        try {
+            plugin.server.scheduler.runTask(plugin, Runnable {
+                captureContainer(inventory, playerName)
+            })
+        } catch (e: RuntimeException) {
+            logContainerRejection(e)
+        }
+    }
+
+    private fun captureContainer(inventory: Inventory, playerName: String) {
+        try {
+            val holder = inventory.holder as? Container ?: return
+            val block = holder.block
+            recorder.containerChange(
+                playerName,
+                block.world.name,
+                block.type.name,
+                block.x,
+                block.y,
+                block.z,
+                containerItems(inventory),
+            )
+        } catch (e: IllegalArgumentException) {
+            logContainerRejection(e)
+        } catch (e: RuntimeException) {
+            logContainerRejection(e)
+        } catch (e: LinkageError) {
+            logContainerRejection(e)
+        }
+    }
+
+    private fun containerItems(inventory: Inventory): List<ContainerItemSnapshot> {
+        val items = ArrayList<ContainerItemSnapshot>()
+        val slots = minOf(inventory.size, ContainerSnapshot.MAX_ITEMS_PER_CONTAINER)
+        for (slot in 0 until slots) {
+            val stack = inventory.getItem(slot) ?: continue
+            val material = stack.type ?: continue
+            if (!material.isItem) continue
+            val amount = stack.amount
+            if (amount !in 1..ContainerItemSnapshot.MAX_AMOUNT) continue
+            items += ContainerItemSnapshot(slot, material.name, amount)
+        }
+        return items
+    }
+
+    private fun logContainerRejection(error: Throwable) {
+        plugin.logger.warning(
+            ConsoleMessages.containerRecordingRejected(
+                error.message ?: ConsoleMessages.containerRecordingRejectedReason(),
+            ),
         )
     }
 }
