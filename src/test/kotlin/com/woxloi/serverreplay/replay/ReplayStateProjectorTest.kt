@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.replay
 
+import com.woxloi.serverreplay.recording.EntitySnapshot
 import com.woxloi.serverreplay.recording.EventRecorder
 import com.woxloi.serverreplay.recording.PlayerSnapshot
 import com.woxloi.serverreplay.recording.RecordingEvent
@@ -195,6 +196,23 @@ class ReplayStateProjectorTest {
         assertFailsWith<IllegalArgumentException> { session.stateAt(-1L) }
     }
 
+    @Test
+    fun `スナップショットのエンティティ姿勢を保持する`() {
+        val state = ReplayStateProjector.project(
+            snapshot(
+                entities = listOf(
+                    EntitySnapshot("uuid-cow", "COW", 1.0, 2.0, 3.0, 90f, 0f),
+                    EntitySnapshot("uuid-zombie", "ZOMBIE", 4.0, 5.0, 6.0, 0f, 0f),
+                ),
+            ),
+            emptyList(),
+        )
+
+        assertEquals(setOf("uuid-cow", "uuid-zombie"), state.entityPoses.keys)
+        assertEquals("COW", state.entityPoses["uuid-cow"]!!.type)
+        assertEquals(3.0, state.entityPoses["uuid-cow"]!!.z)
+    }
+
     private fun player(name: String) = PlayerSnapshot(
         uuid = "uuid-$name",
         name = name,
@@ -207,7 +225,8 @@ class ReplayStateProjectorTest {
 
     private fun snapshot(
         players: List<PlayerSnapshot> = listOf(player("a"), player("b")),
-    ) = RecordingSnapshot(10L, "world", 100L, true, false, players)
+        entities: List<EntitySnapshot> = emptyList(),
+    ) = RecordingSnapshot(10L, "world", 100L, true, false, players, entities)
 
     private fun join(
         sequence: Long,
