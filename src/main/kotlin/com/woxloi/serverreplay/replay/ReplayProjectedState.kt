@@ -5,6 +5,7 @@ package com.woxloi.serverreplay.replay
  *
  * 実ワールドを保持せず、記録に存在する情報だけを不変データとして保持する。
  * [blockChanges] の null は破壊済み、文字列は配置されたブロック種別を表す。
+ * [entityPoses] は UUID 文字列をキーにしたスナップショット由来の静的な姿勢。
  */
 data class ReplayProjectedState(
     /** 起点となったスナップショットの記録時刻（ナノ秒）。 */
@@ -27,6 +28,9 @@ data class ReplayProjectedState(
 
     /** UUID 文字列をキーにした、スナップショット由来のプレイヤー姿勢。 */
     val playerPoses: Map<String, ReplayPlayerPose> = emptyMap(),
+
+    /** UUID 文字列をキーにした、スナップショット由来のエンティティ姿勢。 */
+    val entityPoses: Map<String, ReplayEntityPose> = emptyMap(),
 
     /** 座標ごとのブロック変更。 */
     val blockChanges: Map<ReplayBlockPosition, String?>,

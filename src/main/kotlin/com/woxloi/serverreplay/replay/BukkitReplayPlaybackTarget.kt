@@ -6,6 +6,8 @@ import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
+import org.bukkit.entity.Entity
+import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
@@ -19,6 +21,9 @@ import java.util.UUID
 class BukkitReplayPlaybackTarget(
     private val plugin: JavaPlugin,
 ) : ReplayPlaybackTarget {
+
+    /** ワールド名 -> 記録 UUID -> 生成済みエンティティ。メインスレッドでのみ触る。 */
+    private val spawnedEntities = LinkedHashMap<String, MutableMap<String, Entity>>()
 
     override fun apply(world: ReplayWorldId, changes: List<ReplayBlockChange>): ReplayPlaybackResult {
         if (!isPrimaryThread()) {
@@ -172,8 +177,148 @@ class BukkitReplayPlaybackTarget(
         return ReplayPlaybackResult.Success(moved.size)
     }
 
+    override fun applyEntities(
+        world: ReplayWorldId,
+        poses: List<ReplayEntityPose>,
+    ): ReplayPlaybackResult {
+        if (!isPrimaryThread()) {
+            return ReplayPlaybackResult.Failure(ConsoleMessages.replayEntityPlaybackWrongThread())
+        }
+
+        val targetWorld = findWorld(world)
+            ?: return ReplayPlaybackResult.Failure(
+                ConsoleMessages.replayPlaybackWorldMissing(world.worldName),
+            )
+
+        for (pose in poses) {
+            if (!ReplayEntityPlaybackPlanner.isValidUuid(pose.uuid)) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayEntityPoseUuidInvalid(pose.type),
+                )
+            }
+            if (!ReplayEntityPlaybackPlanner.isFinite(pose.x) ||
+                !ReplayEntityPlaybackPlanner.isFinite(pose.y) ||
+                !ReplayEntityPlaybackPlanner.isFinite(pose.z) ||
+                !ReplayEntityPlaybackPlanner.isFinite(pose.yaw) ||
+                !ReplayEntityPlaybackPlanner.isFinite(pose.pitch)
+            ) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayEntityPoseValueInvalid(pose.type),
+                )
+            }
+            if (!isWithinHorizontalBounds(pose.x, pose.z) ||
+                !isWithinWorldBounds(targetWorld, pose.y)
+            ) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayEntityPoseCoordinateInvalid(pose.type),
+                )
+            }
+            if (pose.pitch < ReplayEntityPlaybackPlanner.MIN_PITCH ||
+                pose.pitch > ReplayEntityPlaybackPlanner.MAX_PITCH
+            ) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayEntityPosePitchInvalid(pose.type),
+                )
+            }
+            if (resolveExactEntityType(pose.type) == null) {
+                return ReplayPlaybackResult.Failure(
+                    ConsoleMessages.replayEntityPoseTypeInvalid(pose.type),
+                )
+            }
+        }
+
+        val tracked = spawnedEntities.getOrPut(world.worldName) { LinkedHashMap() }
+        val touched = ArrayList<PendingEntityPose>(poses.size)
+        for (pose in poses) {
+            val existing = tracked[pose.uuid]?.takeIf { isLiveInWorld(it, targetWorld) }
+            val previous = if (existing != null) {
+                try {
+                    existing.location.clone()
+                } catch (_: RuntimeException) {
+                    rollbackEntities(tracked, touched)
+                    return ReplayPlaybackResult.Failure(
+                        ConsoleMessages.replayEntitySpawnFailed(world.worldName),
+                    )
+                } catch (_: LinkageError) {
+                    rollbackEntities(tracked, touched)
+                    return ReplayPlaybackResult.Failure(
+                        ConsoleMessages.replayEntitySpawnFailed(world.worldName),
+                    )
+                }
+            } else {
+                null
+            }
+
+            val location = Location(
+                targetWorld,
+                pose.x,
+                pose.y,
+                pose.z,
+                pose.yaw,
+                pose.pitch,
+            )
+            val current = if (existing != null) {
+                val succeeded = try {
+                    existing.teleport(location)
+                } catch (_: RuntimeException) {
+                    false
+                } catch (_: LinkageError) {
+                    false
+                }
+                if (!succeeded) {
+                    rollbackEntities(tracked, touched)
+                    return ReplayPlaybackResult.Failure(
+                        ConsoleMessages.replayEntitySpawnFailed(world.worldName),
+                    )
+                }
+                existing
+            } else {
+                val spawned = try {
+                    targetWorld.spawnEntity(location, resolveExactEntityType(pose.type)!!)
+                } catch (_: RuntimeException) {
+                    null
+                } catch (_: LinkageError) {
+                    null
+                }
+                if (spawned == null) {
+                    rollbackEntities(tracked, touched)
+                    return ReplayPlaybackResult.Failure(
+                        ConsoleMessages.replayEntitySpawnFailed(world.worldName),
+                    )
+                }
+                spawned
+            }
+
+            touched += PendingEntityPose(current, previous)
+            tracked[pose.uuid] = current
+        }
+        return ReplayPlaybackResult.Success(poses.size)
+    }
+
     /** ブロックを元に戻さない。専用ワールドの削除が最終的な片付けである。 */
-    override fun reset(world: ReplayWorldId): ReplayPlaybackResult = ReplayPlaybackResult.Success(0)
+    override fun reset(world: ReplayWorldId): ReplayPlaybackResult {
+        if (!isPrimaryThread()) {
+            return ReplayPlaybackResult.Failure(ConsoleMessages.replayEntityPlaybackWrongThread())
+        }
+        val tracked = spawnedEntities.remove(world.worldName).orEmpty()
+        var removed = 0
+        for (entity in tracked.values) {
+            val succeeded = try {
+                if (entity.isValid) {
+                    entity.remove()
+                    true
+                } else {
+                    false
+                }
+            } catch (_: RuntimeException) {
+                false
+            } catch (_: LinkageError) {
+                false
+            }
+            if (succeeded) removed++
+        }
+        return ReplayPlaybackResult.Success(removed)
+    }
 
     private fun findWorld(world: ReplayWorldId): World? = try {
         plugin.server.getWorld(world.worldName)
@@ -226,6 +371,40 @@ class BukkitReplayPlaybackTarget(
         val previous: Material,
     )
 
+    private data class PendingEntityPose(
+        val entity: Entity,
+        /** null は今回生成したエンティティを表す。 */
+        val previous: Location?,
+    )
+
+    private fun rollbackEntities(
+        tracked: MutableMap<String, Entity>,
+        touched: List<PendingEntityPose>,
+    ) {
+        for (change in touched.asReversed()) {
+            try {
+                if (change.previous != null) {
+                    change.entity.teleport(change.previous)
+                } else {
+                    change.entity.remove()
+                    tracked.entries.removeAll { it.value === change.entity }
+                }
+            } catch (_: RuntimeException) {
+                // 専用ワールドは失敗時に削除されるため、ここでは復元失敗を伝播させない。
+            } catch (_: LinkageError) {
+                Unit
+            }
+        }
+    }
+
+    private fun isLiveInWorld(entity: Entity, world: World): Boolean = try {
+        entity.isValid && entity.world.name == world.name
+    } catch (_: RuntimeException) {
+        false
+    } catch (_: LinkageError) {
+        false
+    }
+
     companion object {
         /**
          * 記録された Material.name と完全一致する場合だけ解決する。
@@ -233,6 +412,15 @@ class BukkitReplayPlaybackTarget(
          */
         fun resolveExact(name: String): Material? = try {
             Material.getMaterial(name)?.takeIf { it.name == name }
+        } catch (_: RuntimeException) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
+
+        /** 記録された EntityType.name と完全一致する場合だけ解決する。 */
+        fun resolveExactEntityType(name: String): EntityType? = try {
+            EntityType.valueOf(name).takeIf { it.name == name }
         } catch (_: RuntimeException) {
             null
         } catch (_: LinkageError) {
