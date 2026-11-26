@@ -1,11 +1,11 @@
-# Phase 3 デバッガーコア設計（第一段）
+# Phase 3 デバッガー設計（コアと `/sr debug` 接続）
 
 ## 目的
 
 Phase 3「debugger」の第一段として、Bukkit やサーバー状態に依存しない
-`com.woxloi.serverreplay.debugger` パッケージを追加する。記録済みファイルから導いた
-タイムラインを、任意の時刻で検査できる不変なイベントトレース・ブレークポイント・
-Inspector として扱うことを目的とする。コマンドアダプタ、UI、実サーバー接続は含まない。
+`com.woxloi.serverreplay.debugger` パッケージを追加した。第二段では、保存済みの記録ファイルを
+明示指定して任意時刻を検査する `/sr debug` コマンドを接続した。UI、タイムトラベル操作、
+実サーバー上の再生制御は含まない。
 
 ## 基本方針
 
@@ -17,11 +17,11 @@ Inspector として扱うことを目的とする。コマンドアダプタ、U
 - 検査は `ReplaySession.stateAt(elapsedNanos)` を呼ぶ。このメソッドはカーソルを変更しない
   ため、再生位置を壊さずに任意の時点を参照できる。
 - ライブな Bukkit オブジェクト、NMS、サーバー内部、パケットは扱わない。
-- 利用者向け文字列は導入しない。内部の検証例外は日本語で、ログや表示へ渡す前に呼び出し側が
-  既存の日本語メッセージカタログへ変換する。
+- 利用者向け文字列は `Messages` の日本語カタログに集約する。内部の検証例外はそのまま送信せず、
+  コマンド層で理由の種別へ変換する。
 - `RecordingFormat.VERSION` は変更せず、記録形式にも新しいフィールドを追加しない。
 
-## 構成
+## コア構成
 
 | クラス | 役割 |
 |---|---|
@@ -49,7 +49,7 @@ Inspector として扱うことを目的とする。コマンドアダプタ、U
 ## ブレークポイントと検査
 
 `ReplayBreakpoint` は `type` / `world` / `sequence` のうち 1 つ以上を指定する。
-複数指定時は**すべて*が一致した場合だけ検出する。空文字、128 文字超、制御文字、
+複数指定時は**すべて**が一致した場合だけ検出する。空文字、128 文字超、制御文字、
 負の連番は拒否する。
 
 `ReplayInspector.inspect(session, elapsedNanos, breakpoints, trace)` は次を返す。
@@ -74,10 +74,34 @@ Inspector として扱うことを目的とする。コマンドアダプタ、U
 いずれも超過時は `IllegalArgumentException` で拒否する。トレースの生成時に全件を検証し、
 照会時に部分的な切り捨ては行わない。
 
+## `/sr debug` コマンド接続
+
+構文は `/sr debug <file> <millis> [type] [world] [sequence]` である。
+`serverreplay.status` 権限を要求し、権限がなければ既存の `Messages.noPermission()` を返す。
+
+| クラス | 役割 |
+|---|---|
+| `DebugSessionSource` | ファイル名から検査用セッションを読み込む境界 |
+| `DebugSessionResult` | `Success` / `PathRejected` / `ReadFailed` の結果型 |
+| `ReplayFileDebugSessionSource` | `ReplayPaths.resolve` で検証した記録ファイルだけを open する実装 |
+| `DebugSubcommand` | 引数検証、ブレークポイント構築、検査、日本語応答 |
+
+`ReplayFileDebugSessionSource` は生の入力パスをファイル API へ渡さず、解決済みパスだけを
+`ReplayFileLoader.load` へ渡す。存在しないファイル、破損、形式不正は `ReadFailed`、
+パス検証失敗と `SecurityException` は `PathRejected` に分類する。例外本文は送信しない。
+
+`DebugSubcommand` はミリ秒の負値、オーバーフロー、連番の不正、引数個数の超過、
+条件の検証失敗を日本語メッセージで拒否する。条件が指定された場合は
+`ReplayBreakpoint(type, world, sequence)` を 1 件だけ構築する。応答は
+`Messages.debug*` を通し、ヘッダー、現在イベント、投影状態、一致ブレークポイント件数を表示する。
+
+`ReplayService` の公開契約は変更していない。このコマンドはアクティブな再生セッションを
+公開せず、利用者が明示した保存ファイルを読み込んで検査する。したがって再生中のセッションを
+デバッグする機能、タイムトラベル操作、ブレークポイントの永続化は提供しない。
+
 ## 対象外
 
-- `/sr debug` などのコマンド、権限、タブ補完、プレイヤー向け表示、Web UI。
-- タイムトラベル操作、`ReplayService` との接続、実サーバー上の再生制御。
+- Web UI、タイムトラベル操作、`ReplayService` とのセッション共有、実サーバー上の再生制御。
 - ブレークポイントの永続化、条件式の評価、フィールド値の比較、イベントの変更。
 - Paper 実サーバー、Bukkit mock、ブラウザ、E2E、フル統合スイート、in-game コマンドによる検証。
 - 一般提供、サポートティア、バージョン互換性の主張。
@@ -89,16 +113,19 @@ Windows の非 ASCII パス問題を避けるため、Gradle は
 `C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` の junction 経由で実行した。
 
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' compileKotlin compileTestKotlin --console=plain --no-daemon`
-  → 初回は `data class` の非プロパティ引数で 2 件のコンパイルエラー。
-  通常 `class` へ変更後の再実行は `BUILD SUCCESSFUL in 24s`。
+  → コア第一段は `data class` の非プロパティ引数で 2 件エラー、通常 `class` へ変更後の再実行は
+  `BUILD SUCCESSFUL in 24s`。コマンド接続は `ReplayPathResult` の import 漏れで 3 件エラー、
+  import 追加後の再実行は `BUILD SUCCESSFUL in 28s`。
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' test --rerun-tasks --console=plain --no-daemon`
-  → 初回は 2 件失敗（空白の種別が許可されていたことと、先頭スナップショットの経過時刻 0
-  を「スナップショット前」と誤って期待したテスト）。修正後の再実行は
-  `BUILD SUCCESSFUL in 1m 11s`、`TESTS=273 FAILURES=0 ERRORS=0 SKIPPED=0 XML_FILES=43`。
+  → コア第一段は 2 件失敗（空白文字列の許可と、先頭スナップショットの経過時刻 0 を
+  「スナップショット前」と誤って期待したテスト）。コマンド接続は 1 件失敗（ミリ秒と
+  nano のスケールを誤ったテスト期待値）。修正後の最終再実行は `BUILD SUCCESSFUL in 1m 4s`、
+  `TESTS=285 FAILURES=0 ERRORS=0 SKIPPED=0 XML_FILES=45`。
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' build --console=plain --no-daemon`
-  → `BUILD SUCCESSFUL in 10s`（`verifyJarContents` と `check` を含む）。
+  → コマンド接続後の最終実行は `BUILD SUCCESSFUL in 12s`（`verifyJarContents` と `check` を含む）。
 
-追加したサーバー不要テストは 18 件（トレース 7、ブレークポイント 5、Inspector 6）である。
-`ReplayTimeline.relativeNanos` が先頭イベントを 0 とすること、およびスナップショットが
-経過時刻 0 に存在し得ることは既存の再生コアの契約に合わせてテストを修正した。
+コア第一段のサーバー不要テストは 18 件（トレース 7、ブレークポイント 5、Inspector 6）、
+コマンド接続の追加テストは 12 件（コマンド 7、ファイル読み込み境界 3、メッセージ 1、
+ルートコマンド登録 1）である。`ReplayTimeline.relativeNanos` が先頭イベントを 0 とすること、
+およびスナップショットが経過時刻 0 に存在し得ることは既存の再生コアの契約に合わせた。
 実サーバー、Bukkit mock、ブラウザ、E2E、フル統合スイート、in-game コマンドは未実施である。
