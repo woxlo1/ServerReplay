@@ -301,4 +301,94 @@ class RecordingSnapshotFieldsTest {
             }.message!!.contains("上限"),
         )
     }
+
+    @Test
+    fun `コンテナ要約を往復できる`() {
+        val snapshot = RecordingSnapshot(
+            10L,
+            "world",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            listOf(
+                ContainerSnapshot(
+                    1, 63, -2, "CHEST",
+                    listOf(
+                        ContainerItemSnapshot(0, "DIRT", 8),
+                        ContainerItemSnapshot(4, "STONE", 2),
+                    ),
+                ),
+            ),
+        )
+
+        val fields = snapshot.toFields()
+        assertEquals("1", fields["container_count"])
+        assertEquals("CHEST", fields["containers[0].type"])
+        assertEquals("DIRT", fields["containers[0].items[0].material"])
+        assertEquals("2", fields["containers[0].items[1].amount"])
+        assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
+    }
+
+    @Test
+    fun `コンテナのない旧フィールドは空として復元する`() {
+        val fields = RecordingSnapshot(10L, "world", 0L, false, false, emptyList()).toFields()
+
+        assertFalse(fields.containsKey("container_count"))
+        assertTrue(RecordingSnapshot.fromFields("world", fields)!!.containers.isEmpty())
+    }
+
+    @Test
+    fun `不正なコンテナ情報は拒否する`() {
+        val base = RecordingSnapshot(
+            10L,
+            "world",
+            0L,
+            false,
+            false,
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            listOf(
+                ContainerSnapshot(1, 63, 2, "CHEST", listOf(ContainerItemSnapshot(0, "DIRT", 1))),
+            ),
+        ).toFields()
+
+        val wrongCount = base.toMutableMap().also { it["container_count"] = "oops" }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", wrongCount)
+            }.message!!.contains("コンテナ数"),
+        )
+
+        val missingAmount = base.toMutableMap().also {
+            it.remove("containers[0].items[0].amount")
+        }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", missingAmount)
+            }.message!!.contains("不足"),
+        )
+
+        val wrongType = base.toMutableMap().also { it["containers[0].type"] = "chest" }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", wrongType)
+            }.message!!.contains("コンテナのブロック種別"),
+        )
+
+        val duplicateSlot = base.toMutableMap().also {
+            it["containers[0].items[1].slot"] = "0"
+            it["containers[0].item_count"] = "2"
+            it["containers[0].items[1].material"] = "STONE"
+            it["containers[0].items[1].amount"] = "1"
+        }
+        assertTrue(
+            assertFailsWith<IllegalArgumentException> {
+                RecordingSnapshot.fromFields("world", duplicateSlot)
+            }.message!!.contains("重複"),
+        )
+    }
 }

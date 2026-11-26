@@ -17,6 +17,9 @@ data class RecordingSnapshot(
 
     /** 参加者周辺の初期地形パッチ。旧形式には存在しないため既定は空。 */
     val terrain: List<TerrainBlockSnapshot> = emptyList(),
+
+    /** 初期地形内のコンテナ要約。旧形式には存在しないため既定は空。 */
+    val containers: List<ContainerSnapshot> = emptyList(),
 ) {
     init {
         require(world.isNotBlank()) { "ワールド名は空にできません。" }
@@ -31,6 +34,16 @@ data class RecordingSnapshot(
         }
         require(terrain.map { Triple(it.x, it.y, it.z) }.toSet().size == terrain.size) {
             "スナップショットに重複する地形座標があります。"
+        }
+        require(containers.size <= ContainerSnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットのコンテナ数が上限を超えています: ${containers.size}"
+        }
+        require(containers.map { Triple(it.x, it.y, it.z) }.toSet().size == containers.size) {
+            "スナップショットに重複するコンテナ座標があります。"
+        }
+        val containerItems = containers.sumOf { it.items.size }
+        require(containerItems <= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
+            "スナップショットのコンテナアイテム数が上限を超えています: $containerItems"
         }
     }
 
@@ -77,6 +90,23 @@ data class RecordingSnapshot(
                 fields[prefix + FIELD_TERRAIN_TYPE] = block.type
             }
         }
+        if (containers.isNotEmpty()) {
+            fields[FIELD_CONTAINER_COUNT] = containers.size.toString()
+            containers.forEachIndexed { index, container ->
+                val prefix = "containers[$index]."
+                fields[prefix + FIELD_CONTAINER_X] = container.x.toString()
+                fields[prefix + FIELD_CONTAINER_Y] = container.y.toString()
+                fields[prefix + FIELD_CONTAINER_Z] = container.z.toString()
+                fields[prefix + FIELD_CONTAINER_TYPE] = container.type
+                fields[prefix + FIELD_CONTAINER_ITEM_COUNT] = container.items.size.toString()
+                container.items.forEachIndexed { itemIndex, item ->
+                    val itemPrefix = "${prefix}items[$itemIndex]."
+                    fields[itemPrefix + FIELD_CONTAINER_ITEM_SLOT] = item.slot.toString()
+                    fields[itemPrefix + FIELD_CONTAINER_ITEM_MATERIAL] = item.material
+                    fields[itemPrefix + FIELD_CONTAINER_ITEM_AMOUNT] = item.amount.toString()
+                }
+            }
+        }
         return fields
     }
 
@@ -109,6 +139,16 @@ data class RecordingSnapshot(
         private const val FIELD_TERRAIN_Y = "y"
         private const val FIELD_TERRAIN_Z = "z"
         private const val FIELD_TERRAIN_TYPE = "type"
+
+        private const val FIELD_CONTAINER_COUNT = "container_count"
+        private const val FIELD_CONTAINER_X = "x"
+        private const val FIELD_CONTAINER_Y = "y"
+        private const val FIELD_CONTAINER_Z = "z"
+        private const val FIELD_CONTAINER_TYPE = "type"
+        private const val FIELD_CONTAINER_ITEM_COUNT = "item_count"
+        private const val FIELD_CONTAINER_ITEM_SLOT = "slot"
+        private const val FIELD_CONTAINER_ITEM_MATERIAL = "material"
+        private const val FIELD_CONTAINER_ITEM_AMOUNT = "amount"
 
         /**
          * [toFields] で平坦化された追加情報からスナップショットを復元する。
@@ -227,6 +267,60 @@ data class RecordingSnapshot(
                 throw IllegalArgumentException("スナップショットの地形ブロック数と実際の内容が一致しません。")
             }
 
+            val containerCountText = fields[FIELD_CONTAINER_COUNT]
+            val containerCount = if (containerCountText == null) {
+                0
+            } else {
+                containerCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ数が不正です: $containerCountText")
+            }
+            require(containerCount in 0..ContainerSnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットのコンテナ数が不正です: $containerCount"
+            }
+
+            val containers = ArrayList<ContainerSnapshot>(containerCount)
+            repeat(containerCount) { index ->
+                val prefix = "containers[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ情報が不足しています: $prefix$key")
+
+                val x = required(FIELD_CONTAINER_X).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ X 座標が不正です: $prefix$FIELD_CONTAINER_X")
+                val y = required(FIELD_CONTAINER_Y).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ Y 座標が不正です: $prefix$FIELD_CONTAINER_Y")
+                val z = required(FIELD_CONTAINER_Z).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ Z 座標が不正です: $prefix$FIELD_CONTAINER_Z")
+                val type = required(FIELD_CONTAINER_TYPE)
+                val itemCount = required(FIELD_CONTAINER_ITEM_COUNT).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナアイテム数が不正です: $prefix$FIELD_CONTAINER_ITEM_COUNT")
+                require(itemCount in 0..ContainerSnapshot.MAX_ITEMS_PER_CONTAINER) {
+                    "スナップショットのコンテナアイテム数が不正です: $itemCount"
+                }
+
+                val items = ArrayList<ContainerItemSnapshot>(itemCount)
+                repeat(itemCount) { itemIndex ->
+                    val itemPrefix = "${prefix}items[$itemIndex]."
+                    fun requiredItem(key: String): String = fields[itemPrefix + key]
+                        ?: throw IllegalArgumentException(
+                            "スナップショットのコンテナアイテム情報が不足しています: $itemPrefix$key",
+                        )
+
+                    val slot = requiredItem(FIELD_CONTAINER_ITEM_SLOT).toIntOrNull()
+                        ?: throw IllegalArgumentException("コンテナアイテムのスロットが不正です: $itemPrefix$FIELD_CONTAINER_ITEM_SLOT")
+                    val material = requiredItem(FIELD_CONTAINER_ITEM_MATERIAL)
+                    val amount = requiredItem(FIELD_CONTAINER_ITEM_AMOUNT).toIntOrNull()
+                        ?: throw IllegalArgumentException("コンテナアイテムの個数が不正です: $itemPrefix$FIELD_CONTAINER_ITEM_AMOUNT")
+                    items.add(ContainerItemSnapshot(slot, material, amount))
+                }
+                if (fields.containsKey("${prefix}items[$itemCount].slot")) {
+                    throw IllegalArgumentException("スナップショットのコンテナアイテム数と実際の内容が一致しません。")
+                }
+                containers.add(ContainerSnapshot(x, y, z, type, items.toList()))
+            }
+            if (fields.containsKey("containers[$containerCount].x")) {
+                throw IllegalArgumentException("スナップショットのコンテナ数と実際の内容が一致しません。")
+            }
+
             return RecordingSnapshot(
                 timestampNanos,
                 world,
@@ -236,6 +330,7 @@ data class RecordingSnapshot(
                 players,
                 entities,
                 terrain,
+                containers,
             )
         }
     }
