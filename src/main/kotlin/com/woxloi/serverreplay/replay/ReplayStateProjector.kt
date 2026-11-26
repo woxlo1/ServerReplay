@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.replay
 
+import com.woxloi.serverreplay.recording.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.ContainerSnapshot
 import com.woxloi.serverreplay.recording.EntitySnapshot
 import com.woxloi.serverreplay.recording.EventRecorder
@@ -49,6 +50,7 @@ object ReplayStateProjector {
             containers[positionOf(container)] = containerState(container)
         }
 
+        val containerChanges = LinkedHashMap<ReplayBlockPosition, ReplayContainerState>()
         val signs = LinkedHashMap<ReplayBlockPosition, ReplaySignState>()
         snapshot.signs.forEach { sign ->
             signs[positionOf(sign)] = signState(sign)
@@ -90,12 +92,18 @@ object ReplayStateProjector {
                     blocks[position(event)] = blockType(event)
                     applied++
                 }
+                EventRecorder.TYPE_CONTAINER_CHANGE -> {
+                    val change = containerChange(event)
+                    containerChanges[positionOf(change)] = containerState(change)
+                    applied++
+                }
                 else -> ignored++
             }
         }
 
-        // 同じ座標にブロック変更イベントがあれば、初期コンテナと看板の適用は外す。
+        // 同じ座標にブロック変更イベントがあれば、初期コンテナ、変更、看板の適用は外す。
         containers.entries.removeAll { it.key in blocks }
+        containerChanges.entries.removeAll { it.key in blocks }
         signs.entries.removeAll { it.key in blocks }
 
         return ReplayProjectedState(
@@ -112,6 +120,7 @@ object ReplayStateProjector {
             ignoredEventCount = ignored,
             initialTerrain = terrain.toMap(),
             initialContainers = containers.values.toList(),
+            containerChanges = containerChanges.values.toList(),
             initialSigns = signs.values.toList(),
         )
     }
@@ -167,6 +176,54 @@ object ReplayStateProjector {
             ReplayContainerItem(slot = item.slot, material = item.material, amount = item.amount)
         },
     )
+
+    private fun containerChange(event: RecordingEvent): ContainerSnapshot {
+        val x = coordinate(event, EventRecorder.FIELD_X)
+        val y = coordinate(event, EventRecorder.FIELD_Y)
+        val z = coordinate(event, EventRecorder.FIELD_Z)
+        val type = event.fields[EventRecorder.FIELD_BLOCK_TYPE]?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException(
+                "コンテナ変更イベントの block_type が不正です: ${event.sequence}",
+            )
+        val itemCount = event.fields[EventRecorder.FIELD_ITEM_COUNT]?.toIntOrNull()
+            ?: throw IllegalArgumentException(
+                "コンテナ変更イベントのアイテム数が不正です: ${event.sequence}",
+            )
+        require(itemCount in 0..ContainerSnapshot.MAX_ITEMS_PER_CONTAINER) {
+            "コンテナ変更イベントのアイテム数が不正です: ${event.sequence} / $itemCount"
+        }
+
+        val items = ArrayList<ContainerItemSnapshot>(itemCount)
+        val expectedKeys = HashSet<String>()
+        repeat(itemCount) { index ->
+            val prefix = "items[$index]."
+            fun required(key: String): String {
+                val field = prefix + key
+                expectedKeys += field
+                return event.fields[field]
+                    ?: throw IllegalArgumentException(
+                        "コンテナ変更イベントのアイテム情報が不足しています: ${event.sequence} / $field",
+                    )
+            }
+
+            val slot = required(EventRecorder.FIELD_ITEM_SLOT).toIntOrNull()
+                ?: throw IllegalArgumentException(
+                    "コンテナ変更イベントのスロットが不正です: ${event.sequence} / $prefix",
+                )
+            val material = required(EventRecorder.FIELD_ITEM_MATERIAL)
+            val amount = required(EventRecorder.FIELD_ITEM_AMOUNT).toIntOrNull()
+                ?: throw IllegalArgumentException(
+                    "コンテナ変更イベントの個数が不正です: ${event.sequence} / $prefix",
+                )
+            items.add(ContainerItemSnapshot(slot, material, amount))
+        }
+        if (event.fields.keys.any { it.startsWith("items[") && it !in expectedKeys }) {
+            throw IllegalArgumentException(
+                "コンテナ変更イベントのアイテム数と実際の内容が一致しません: ${event.sequence}",
+            )
+        }
+        return ContainerSnapshot(x, y, z, type, items.toList())
+    }
 
     private fun positionOf(sign: SignSnapshot): ReplayBlockPosition = ReplayBlockPosition(
         x = sign.x,

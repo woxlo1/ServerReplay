@@ -18,14 +18,21 @@ sealed class ReplayContainerPlaybackPlanResult {
  */
 object ReplayContainerPlaybackPlanner {
 
-    fun plan(state: ReplayProjectedState): ReplayContainerPlaybackPlanResult {
-        val containers = state.initialContainers
-        if (containers.size > ContainerSnapshot.MAX_PER_SNAPSHOT) {
+    fun plan(state: ReplayProjectedState): ReplayContainerPlaybackPlanResult =
+        validate(state.initialContainers)
+
+    /**
+     * 初期コンテナと操作イベントで共通の検証を行う。
+     * 1 件でも不正なら一覧全体を失敗とし、呼び出し側は 1 件も適用しない。
+     */
+    fun validate(
+        containers: List<ReplayContainerState>,
+        maxContainers: Int = ContainerSnapshot.MAX_PER_SNAPSHOT,
+        maxItems: Int = ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT,
+    ): ReplayContainerPlaybackPlanResult {
+        if (containers.size > maxContainers) {
             return ReplayContainerPlaybackPlanResult.Failure(
-                ConsoleMessages.replayContainerTooMany(
-                    containers.size,
-                    ContainerSnapshot.MAX_PER_SNAPSHOT,
-                ),
+                ConsoleMessages.replayContainerTooMany(containers.size, maxContainers),
             )
         }
 
@@ -70,12 +77,9 @@ object ReplayContainerPlaybackPlanner {
                 }
             }
             totalItems += container.items.size
-            if (totalItems > ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
+            if (totalItems > maxItems) {
                 return ReplayContainerPlaybackPlanResult.Failure(
-                    ConsoleMessages.replayContainerItemsTooMany(
-                        totalItems,
-                        ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT,
-                    ),
+                    ConsoleMessages.replayContainerItemsTooMany(totalItems, maxItems),
                 )
             }
         }

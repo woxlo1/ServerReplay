@@ -279,6 +279,68 @@ class ReplayStateProjectorTest {
     }
 
     @Test
+    fun `コンテナ変更イベントは座標ごとの最新内容を保持する`() {
+        val state = ReplayStateProjector.project(
+            snapshot(),
+            listOf(
+                containerChangeEvent(1L, 20L, listOf(ContainerItemSnapshot(0, "DIRT", 4))),
+                containerChangeEvent(2L, 30L, listOf(ContainerItemSnapshot(0, "DIRT", 8))),
+            ),
+        )
+
+        assertEquals(1, state.containerChanges.size)
+        assertEquals(ReplayBlockPosition(1, 64, -2), state.containerChanges.single().position)
+        assertEquals("CHEST", state.containerChanges.single().type)
+        assertEquals(8, state.containerChanges.single().items.single().amount)
+    }
+
+    @Test
+    fun `同じ座標のブロック変更はコンテナ変更から外す`() {
+        val state = ReplayStateProjector.project(
+            snapshot(),
+            listOf(
+                containerChangeEvent(1L, 20L, listOf(ContainerItemSnapshot(0, "DIRT", 4))),
+                place(2L, 30L, "STONE", 1, 64, -2),
+            ),
+        )
+
+        assertTrue(state.containerChanges.isEmpty())
+        assertEquals("STONE", state.blockChanges[ReplayBlockPosition(1, 64, -2)])
+    }
+
+    @Test
+    fun `不正なコンテナ変更イベントは拒否する`() {
+        val broken = RecordingEvent(
+            sequence = 1L,
+            timestampNanos = 20L,
+            type = EventRecorder.TYPE_CONTAINER_CHANGE,
+            world = "world",
+            fields = mapOf(
+                EventRecorder.FIELD_X to "1",
+                EventRecorder.FIELD_Y to "64",
+                EventRecorder.FIELD_Z to "-2",
+                EventRecorder.FIELD_BLOCK_TYPE to "CHEST",
+                EventRecorder.FIELD_ITEM_COUNT to "1",
+            ),
+        )
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            ReplayStateProjector.project(snapshot(), listOf(broken))
+        }
+        assertTrue(error.message!!.contains("コンテナ変更"))
+
+        val extra = containerChangeEvent(1L, 20L, listOf(ContainerItemSnapshot(0, "DIRT", 4)))
+            .copy(fields = EventRecorder.containerChangeFields(
+                "Alice", "CHEST", 1, 64, -2,
+                listOf(ContainerItemSnapshot(0, "DIRT", 4)),
+            ) + ("items[1].slot" to "1"))
+        val extraError = assertFailsWith<IllegalArgumentException> {
+            ReplayStateProjector.project(snapshot(), listOf(extra))
+        }
+        assertTrue(extraError.message!!.contains("一致しません"))
+    }
+
+    @Test
     fun `スナップショットの看板初期状態を保持する`() {
         val state = ReplayStateProjector.project(
             snapshot(
@@ -365,6 +427,18 @@ class ReplayStateProjectorTest {
         EventRecorder.TYPE_BLOCK_PLACE,
         "world",
         mapOf("block_type" to type, "x" to x.toString(), "y" to y.toString(), "z" to z.toString()),
+    )
+
+    private fun containerChangeEvent(
+        sequence: Long,
+        timestampNanos: Long,
+        items: List<ContainerItemSnapshot>,
+    ) = RecordingEvent(
+        sequence,
+        timestampNanos,
+        EventRecorder.TYPE_CONTAINER_CHANGE,
+        "world",
+        EventRecorder.containerChangeFields("Alice", "CHEST", 1, 64, -2, items),
     )
 
     private fun breakBlock(
