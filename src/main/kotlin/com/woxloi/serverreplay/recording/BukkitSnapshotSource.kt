@@ -4,6 +4,7 @@ import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.World
 import org.bukkit.block.Container
+import org.bukkit.block.Sign
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import kotlin.math.floor
@@ -48,6 +49,7 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             .toList()
         val terrain = terrainPatch(terrainOrigin(world))
         val containers = containerSnapshots(world, terrain)
+        val signs = signSnapshots(world, terrain)
         return RecordingSnapshot(
             timestampNanos = System.nanoTime(),
             world = world.name,
@@ -58,6 +60,7 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             entities = entities,
             terrain = terrain,
             containers = containers,
+            signs = signs,
         )
     }
 
@@ -148,6 +151,58 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
             totalItems += items.size
         }
         return containers.toList()
+    }
+
+    /**
+     * 足元の高さにある看板の行だけを読み取る。
+     *
+     * NBT、テキスト装飾、裏面、wax / glow 状態には触れず、公開 API の文字列だけを
+     * 不変データへ変換する。個別ブロックの失敗はスナップショット全体を壊さない。
+     */
+    @Suppress("DEPRECATION")
+    private fun signSnapshots(
+        world: World,
+        terrain: List<TerrainBlockSnapshot>,
+    ): List<SignSnapshot> {
+        val positions = terrain.map { Triple(it.x, it.y + 1, it.z) }.distinct()
+            .sortedWith(compareBy<Triple<Int, Int, Int>> { it.second }.thenBy { it.first }.thenBy { it.third })
+        val signs = ArrayList<SignSnapshot>()
+        var totalLines = 0
+        for ((x, y, z) in positions) {
+            if (signs.size >= SignSnapshot.MAX_PER_SNAPSHOT) break
+            // 地形の最上層の 1 つ上は build 範囲外のためスキップする。
+            if (y !in TerrainBlockSnapshot.MIN_Y..TerrainBlockSnapshot.MAX_Y) continue
+            val state = try {
+                world.getBlockAt(x, y, z).state
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            if (state !is Sign) continue
+
+            val lines = ArrayList<String>(SignSnapshot.MAX_LINES)
+            var invalid = false
+            try {
+                for (index in 0 until SignSnapshot.MAX_LINES) {
+                    val line = state.getLine(index) ?: ""
+                    if (line.length > SignSnapshot.MAX_LINE_LENGTH || line.any { it.isISOControl() }) {
+                        invalid = true
+                        break
+                    }
+                    lines += line
+                }
+            } catch (_: RuntimeException) {
+                continue
+            } catch (_: LinkageError) {
+                continue
+            }
+            if (invalid) continue
+            if (totalLines + lines.size > SignSnapshot.MAX_TOTAL_LINES) break
+            signs += SignSnapshot(x, y, z, state.type.name, lines.toList())
+            totalLines += lines.size
+        }
+        return signs.toList()
     }
 
     private fun entitySnapshot(
