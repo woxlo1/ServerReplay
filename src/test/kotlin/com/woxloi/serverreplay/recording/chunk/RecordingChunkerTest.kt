@@ -1,0 +1,197 @@
+package com.woxloi.serverreplay.recording.chunk
+
+import com.woxloi.serverreplay.recording.format.RecordingFileReader
+import com.woxloi.serverreplay.recording.format.RecordingFileWriter
+import com.woxloi.serverreplay.recording.session.RecordingEvent
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** 記録のチャンク分割と一覧検証を確認する。 */
+class RecordingChunkerTest {
+
+    private lateinit var root: Path
+    private lateinit var sourceDir: Path
+    private lateinit var targetDir: Path
+
+    @BeforeTest
+    fun setUp() {
+        root = Files.createTempDirectory("serverreplay-chunker-")
+        sourceDir = Files.createDirectory(root.resolve("source"))
+        targetDir = Files.createDirectory(root.resolve("target"))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Files.walk(root).use { paths ->
+            paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+        }
+    }
+
+    @Test
+    fun `イベント数で分割し各チャンクを形式v1として読み込める`() {
+        val source = writeSource("server.srr", 7)
+
+        val result = RecordingChunker.split(sourceDir, source.fileName.toString(), targetDir, 3)
+
+        assertTrue(result is ChunkSplitResult.Success)
+        val manifest = result.manifest
+        assertEquals(7, manifest.totalEvents)
+        assertEquals(listOf(3, 3, 1), manifest.chunks.map { it.eventCount })
+        assertEquals(
+            listOf("server.chunk-0001.srr", "server.chunk-0002.srr", "server.chunk-0003.srr"),
+            manifest.chunks.map { it.fileName },
+        )
+        assertEquals((0L..6L).toList(), manifest.chunks.flatMap { chunk ->
+            RecordingFileReader.read(Files.newInputStream(targetDir.resolve(chunk.fileName))).events.map { it.sequence }
+        })
+    }
+
+    @Test
+    fun `一覧に元ファイル名とセッション情報だけを保持する`() {
+        writeSource("server.srr", 4)
+
+        val result = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+
+        assertTrue(result is ChunkSplitResult.Success)
+        val manifest = result.manifest
+        assertEquals("server.srr", manifest.sourceFileName)
+        assertEquals("session-1", manifest.sessionId)
+        assertEquals("server.chunks.txt", manifest.manifestFileName)
+        assertFalse(manifest.toString().contains(root.toString()))
+        val text = String(Files.readAllBytes(targetDir.resolve(manifest.manifestFileName)), StandardCharsets.UTF_8)
+        assertTrue(text.startsWith("version=1\nsource=server.srr\nsession=session-1\n"))
+        assertEquals(6 + manifest.chunks.size, text.dropLast(1).lines().size)
+    }
+
+    @Test
+    fun `正しいチャンク一覧を検証できる`() {
+        writeSource("server.srr", 5)
+
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+
+        val verified = RecordingChunker.verify(targetDir, "server.chunks.txt")
+
+        assertEquals(ChunkVerification.Verified(split.manifest), verified)
+    }
+
+    @Test
+    fun `改ざんしたチャンクはダイジェスト不一致として拒否する`() {
+        writeSource("server.srr", 3)
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+
+        val chunk = targetDir.resolve(split.manifest.chunks.first().fileName)
+        val bytes = Files.readAllBytes(chunk)
+        bytes[bytes.lastIndex] = (bytes[bytes.lastIndex].toInt() xor 0x01).toByte()
+        Files.write(chunk, bytes)
+
+        assertEquals(ChunkVerification.DigestMismatch(split.manifest.chunks.first().fileName), RecordingChunker.verify(targetDir, "server.chunks.txt"))
+    }
+
+    @Test
+    fun `チャンクの欠落を拒否する`() {
+        writeSource("server.srr", 3)
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+
+        Files.delete(targetDir.resolve(split.manifest.chunks.first().fileName))
+
+        assertEquals(ChunkVerification.ChunkMissing, RecordingChunker.verify(targetDir, "server.chunks.txt"))
+    }
+
+    @Test
+    fun `一覧ファイルの改ざんを拒否する`() {
+        writeSource("server.srr", 3)
+        assertTrue(RecordingChunker.split(sourceDir, "server.srr", targetDir, 2) is ChunkSplitResult.Success)
+        val manifest = targetDir.resolve("server.chunks.txt")
+        val text = String(Files.readAllBytes(manifest), StandardCharsets.UTF_8)
+        Files.write(manifest, text.replace("events=3", "events=4").toByteArray(StandardCharsets.UTF_8))
+
+        assertEquals(ChunkVerification.InvalidManifest, RecordingChunker.verify(targetDir, "server.chunks.txt"))
+    }
+
+    @Test
+    fun `固定形式でない一覧ファイル名と欠落を拒否する`() {
+        assertEquals(
+            ChunkVerification.InvalidManifestFileName,
+            RecordingChunker.verify(targetDir, "../outside.txt"),
+        )
+        assertEquals(
+            ChunkVerification.ManifestMissing,
+            RecordingChunker.verify(targetDir, "server.chunks.txt"),
+        )
+    }
+
+    @Test
+    fun `不正な引数と存在しない元ファイルを拒否する`() {
+        writeSource("server.srr", 2)
+
+        assertEquals(ChunkSplitResult.InvalidArgument, RecordingChunker.split(sourceDir, "server.srr", targetDir, 0))
+        assertEquals(ChunkSplitResult.InvalidSourceFileName, RecordingChunker.split(sourceDir, "../bad.srr", targetDir))
+        assertEquals(ChunkSplitResult.SourceMissing, RecordingChunker.split(sourceDir, "missing.srr", targetDir))
+    }
+
+    @Test
+    fun `最大チャンク数を超える分割を拒否する`() {
+        writeSource("server.srr", 257)
+
+        assertEquals(ChunkSplitResult.LimitExceeded, RecordingChunker.split(sourceDir, "server.srr", targetDir, 1))
+    }
+
+    @Test
+    fun `固定形式でないセッションIDの記録を拒否する`() {
+        writeSource("server.srr", 2, "bad session")
+
+        assertEquals(ChunkSplitResult.InvalidSourceFormat, RecordingChunker.split(sourceDir, "server.srr", targetDir, 1))
+    }
+
+    @Test
+    fun `分割しても元ファイルは変更されない`() {
+        val source = writeSource("server.srr", 4)
+        val before = sha256(source)
+
+        assertTrue(RecordingChunker.split(sourceDir, "server.srr", targetDir, 2) is ChunkSplitResult.Success)
+
+        assertEquals(before, sha256(source))
+    }
+
+    private fun writeSource(fileName: String, count: Int, sessionId: String = "session-1"): Path {
+        val target = sourceDir.resolve(fileName)
+        Files.newOutputStream(target).use { output ->
+            RecordingFileWriter(output, sessionId, 1_000L).use { writer ->
+                repeat(count) { index ->
+                    writer.write(
+                        RecordingEvent(
+                            sequence = index.toLong(),
+                            timestampNanos = 1_000L + index,
+                            type = "TEST",
+                            world = "world",
+                            fields = mapOf("index" to index.toString()),
+                        ),
+                    )
+                }
+            }
+        }
+        return target
+    }
+
+    private fun sha256(path: Path): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        java.security.DigestInputStream(Files.newInputStream(path), digest).use { input ->
+            val buffer = ByteArray(8192)
+            while (input.read(buffer) >= 0) {
+                // 更新はストリームが行う。
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+}
