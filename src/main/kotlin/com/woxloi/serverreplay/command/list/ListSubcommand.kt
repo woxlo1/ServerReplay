@@ -40,6 +40,8 @@ class ListSubcommand(private val source: RecordingCatalogSource?) : Subcommand {
         when (val result = catalogSource.list()) {
             is RecordingCatalogResult.Success -> sendEntries(sender, result)
             RecordingCatalogResult.DirectoryMissing -> sender.sendMessage(Messages.listMissing())
+            RecordingCatalogResult.InvalidServerId -> sender.sendMessage(Messages.listInvalidServerId())
+            RecordingCatalogResult.PathRejected -> sender.sendMessage(Messages.listPathRejected())
             RecordingCatalogResult.IoError -> sender.sendMessage(Messages.listFailed())
         }
     }

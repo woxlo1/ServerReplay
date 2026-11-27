@@ -133,6 +133,58 @@ class RecordingCatalogTest {
         assertEquals(listOf("visible.srr"), result.entries.map { it.fileName })
     }
 
+    @Test
+    fun `サーバーIDを指定するとその配下だけを一覧する`() {
+        Files.createDirectories(records.resolve("paper-1"))
+        Files.createDirectories(records.resolve("velocity-1"))
+        write("paper-1/b.srr", "x")
+        write("paper-1/a.srr", "yy")
+        write("velocity-1/c.srr", "z")
+        write("root.srr", "r")
+
+        val result = RecordingCatalog.list(records, "paper-1")
+
+        assertTrue(result is RecordingCatalogResult.Success)
+        assertEquals(listOf("a.srr", "b.srr"), result.entries.map { it.fileName })
+        assertEquals(2L, result.entries.first { it.fileName == "a.srr" }.sizeBytes)
+        assertFalse(result.truncated)
+    }
+
+    @Test
+    fun `存在しないサーバーディレクトリは欠落を返す`() {
+        Files.createDirectories(records)
+
+        assertEquals(
+            RecordingCatalogResult.DirectoryMissing,
+            RecordingCatalog.list(records, "missing-server"),
+        )
+    }
+
+    @Test
+    fun `不正なサーバーIDは一覧を拒否する`() {
+        Files.createDirectories(records)
+        write("server.srr", "x")
+
+        for (serverId in listOf("", "../outside", "a/b", "a.b", "サーバー")) {
+            assertEquals(
+                RecordingCatalogResult.InvalidServerId,
+                RecordingCatalog.list(records, serverId),
+                "受け付けてはいけないサーバー ID: $serverId",
+            )
+        }
+    }
+
+    @Test
+    fun `サーバーIDと同名の通常ファイルはパス拒否を返す`() {
+        Files.createDirectories(records)
+        write("paper-1", "not a directory")
+
+        assertEquals(
+            RecordingCatalogResult.PathRejected,
+            RecordingCatalog.list(records, "paper-1"),
+        )
+    }
+
     private fun write(relative: String, content: String) {
         Files.write(records.resolve(relative), content.toByteArray(StandardCharsets.UTF_8))
     }

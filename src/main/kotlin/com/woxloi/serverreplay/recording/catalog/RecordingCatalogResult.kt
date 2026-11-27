@@ -21,6 +21,12 @@ sealed class RecordingCatalogResult {
     /** 指定されたディレクトリが存在しない。 */
     object DirectoryMissing : RecordingCatalogResult()
 
+    /** サーバー ID が固定形式ではない。 */
+    object InvalidServerId : RecordingCatalogResult()
+
+    /** 指定されたサーバーディレクトリを安全に解決できない。 */
+    object PathRejected : RecordingCatalogResult()
+
     /** ディレクトリの読み取りに失敗した。内部例外の内容は保持しない。 */
     object IoError : RecordingCatalogResult()
 }

@@ -243,6 +243,10 @@ object Messages {
 
     fun listFailed(): String = withPrefix("記録一覧を取得できませんでした。")
 
+    fun listInvalidServerId(): String = withPrefix("サーバー ID が不正です。")
+
+    fun listPathRejected(): String = withPrefix("記録ディレクトリを指定できません。")
+
     fun listEmpty(): String = withPrefix("保存済みの記録: なし")
 
     fun listHeader(count: Int, truncated: Boolean): String =
