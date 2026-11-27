@@ -36,6 +36,15 @@ class MessagesTest {
     }
 
     @Test
+    fun `Developer API のコンソールメッセージは日本語で色コードを含まない`() {
+        val message = ConsoleMessages.apiInstallFailed()
+
+        assertTrue(message.contains("Developer API"))
+        assertTrue(message.contains("失敗"))
+        assertFalse(message.contains("§"))
+    }
+
+    @Test
     fun `リプレイのプレイヤー向けメッセージは日本語で共通プレフィックスを持つ`() {
         val status = Messages.replayStatus(ReplayState.PLAYING, 1500L, "server_01.srr")
 

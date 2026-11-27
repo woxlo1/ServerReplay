@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay
 
+import com.woxloi.serverreplay.api.ApiModule
 import com.woxloi.serverreplay.command.CommandModule
 import com.woxloi.serverreplay.command.ReplayFileAnalyticsSessionSource
 import com.woxloi.serverreplay.command.ReplayFileCameraSessionSource
@@ -66,9 +67,13 @@ class ServerReplay : JavaPlugin() {
             },
         )
 
+        val recordingModule = RecordingModule(this, configManager, logger)
         manager.register(ConfigurationModule(configManager, logger))
-        manager.register(RecordingModule(this, configManager, logger))
+        manager.register(recordingModule)
         manager.register(ReplayModule(replayService, configManager::current, logger))
+        manager.register(
+            ApiModule(recordingModule::activeSession, recordingModule::isRecordingActive),
+        )
         manager.register(
             CommandModule(
                 this,

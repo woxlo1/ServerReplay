@@ -317,6 +317,8 @@ object ConsoleMessages {
 
     fun replayPathReason(reason: String): String = reason
 
+    fun apiInstallFailed(): String = "Developer API の公開に失敗しました。"
+
     fun moduleInitialized(name: String): String = "モジュールを初期化しました: $name"
 
     fun moduleShutdown(name: String): String = "モジュールを停止しました: $name"
