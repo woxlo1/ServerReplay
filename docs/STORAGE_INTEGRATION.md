@@ -67,7 +67,7 @@ Paper 1.21.8 build 60 のスモークで、`RecordingModule` の初期化・停�
 - `ServerRecordingLayout.resolveDirectory(recordsRoot, serverId)` は `recordsRoot/<serverId>` を返します。`resolve(recordsRoot, serverId, fileName)` はこの結果を共有し、ファイル名の固定形式確認と `ReplayPaths` による最終解決を行います。
 - 記録ルートが存在する場合は実パスへ正規化し、サーバー ID と同名の通常ファイルはディレクトリとして扱いません。解決先がルート外になる場合は `OutsideRoot` を返します。
 - このコアはパスを解決するだけで、ディレクトリの作成、Bukkit 側の接続、既存の記録フローの変更は行いません。現行の保存先は引き続き `records/<sessionId>.srr` です。
-- サーバー間の同期、共有ストレージ、書き出し済みファイルの検索への接続は未実装です。上限付き一覧コアはサーバー ID による絞り込みに対応済みですが、コマンド引数への接続は未実装です。
+- サーバー間の同期、共有ストレージ、書き出し済みファイルの検索への接続は未実装です。上限付き一覧コアのサーバー絞り込みは `/sr list` の引数へ接続済みです。
 
 ## 保存済み記録の一覧（Phase 8 第三段）
 
@@ -78,8 +78,9 @@ Paper 1.21.8 build 60 のスモークで、`RecordingModule` の初期化・停�
 - シンボリックリンクを辿らず、サブディレクトリを再帰探索しません。各候補は `ReplayPaths` で記録ディレクトリ配下へ解決します。
 - 上限を超えた場合、辞書順の先頭部分と `truncated = true` を返します。サーバー指定時は `InvalidServerId` / `PathRejected` も理由コードとして返します。
 - マニフェストの有無だけを確認し、ダイジェスト検証は行いません。検証が必要な場合は `RecordingIntegrity.verify` を個別に呼び出します。
-- `command.list` の `DirectoryRecordingCatalogSource` が `recording.catalog` を `/sr list` へ接続しています。`serverreplay.status` 権限で利用でき、引数を受け取らず、画面表示は 20 件までです。残りは省略件数として表示します。
-- UI、ページング、`/sr list` のサーバー ID 引数、マニフェストのダイジェスト検証は未実装です。コア側のサーバー絞り込みは利用できます。
+- `command.list` の `DirectoryRecordingCatalogSource` が `recording.catalog` を `/sr list` へ接続しています。`serverreplay.status` 権限で利用できます。
+- `/sr list [server-id] [page]` は省略可能なサーバー ID で一覧を絞り、20 件／ページ・最大 52 ページで表示します。単一の数値引数はページ番号として扱い、数値のサーバー ID はページを明示します。不正な ID／ページ／引数数は内部例外や絶対パスを含まずに日本語で拒否します。
+- UI、マニフェストのダイジェスト検証、実サーバー検証は未実装です。
 
 ## この段階で実装しないもの
 

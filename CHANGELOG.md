@@ -122,6 +122,8 @@
 - `integration`：`ServerRecordingLayout.resolveDirectory` と `ServerRecordingDirectoryResult` を追加し、サーバー ID だけから安全なディレクトリを解決。ファイルパス解決と同じ検証を共有する。
 - `recording.catalog`：`RecordingCatalog.list(recordsDirectory, serverId)` がサーバー別ディレクトリだけを一覧し、`InvalidServerId` / `PathRejected` を理由コードとして返す。
 - サーバー別一覧コアの追加テスト 8 件を含む合計 420 件のテストが成功。コマンドのサーバー ID 引数、ページング、ダイジェスト検証、UI 接続、実サーバー検証は未実施。
+- `/sr list [server-id] [page]`：サーバー ID 引数と 20 件／ページ・最大 52 ページのページングを接続。単一の数値引数はページ番号、数値のサーバー ID はページの明示を要求。範囲外ページ、不正 ID、不正ページ、引数過多、コアの失敗理由を日本語で分類。
+- `DirectoryRecordingCatalogSourceTest` と更新した `ListSubcommandTest` を含む追加 15 件のテストが成功（合計 428 件）。ダイジェスト検証、UI 接続、実サーバー検証は未実施。
 
 ### Fixed
 
