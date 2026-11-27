@@ -1,6 +1,6 @@
 package com.woxloi.serverreplay.combat
 
-import com.woxloi.serverreplay.replay.ReplaySession
+import com.woxloi.serverreplay.replay.file.ReplaySession
 
 /**
  * 将来のコンバット記録契約。

@@ -1,7 +1,7 @@
 package com.woxloi.serverreplay.api
 
-import com.woxloi.serverreplay.recording.RecordingSession
-import com.woxloi.serverreplay.recording.RecordingState
+import com.woxloi.serverreplay.recording.session.RecordingSession
+import com.woxloi.serverreplay.recording.session.RecordingState
 
 /**
  * 公開 API のカスタムイベントを既存の記録セッションへ変換する内部境界。

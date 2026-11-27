@@ -1,9 +1,9 @@
 package com.woxloi.serverreplay.search
 
-import com.woxloi.serverreplay.recording.EventRecorder
-import com.woxloi.serverreplay.recording.RecordingEvent
-import com.woxloi.serverreplay.replay.ReplaySession
-import com.woxloi.serverreplay.replay.ReplayTimeline
+import com.woxloi.serverreplay.recording.session.EventRecorder
+import com.woxloi.serverreplay.recording.session.RecordingEvent
+import com.woxloi.serverreplay.replay.file.ReplaySession
+import com.woxloi.serverreplay.replay.file.ReplayTimeline
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

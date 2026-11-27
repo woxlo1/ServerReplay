@@ -1,8 +1,8 @@
 package com.woxloi.serverreplay.api
 
-import com.woxloi.serverreplay.recording.RecordingBuffer
-import com.woxloi.serverreplay.recording.RecordingSession
-import com.woxloi.serverreplay.recording.RecordingState
+import com.woxloi.serverreplay.recording.session.RecordingBuffer
+import com.woxloi.serverreplay.recording.session.RecordingSession
+import com.woxloi.serverreplay.recording.session.RecordingState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

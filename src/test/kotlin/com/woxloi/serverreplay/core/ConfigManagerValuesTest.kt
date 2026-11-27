@@ -1,9 +1,12 @@
 package com.woxloi.serverreplay.core
 
-import org.bukkit.configuration.file.YamlConfiguration
+import com.woxloi.serverreplay.core.config.ConfigLoadResult
+import com.woxloi.serverreplay.core.config.ConfigManager
+import com.woxloi.serverreplay.core.config.ConfigParser
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.bukkit.configuration.file.YamlConfiguration
 
 /** FileConfiguration から ConfigParser へ渡す値を確認する。 */
 class ConfigManagerValuesTest {

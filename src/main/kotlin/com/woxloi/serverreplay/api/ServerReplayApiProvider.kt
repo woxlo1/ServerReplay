@@ -1,5 +1,7 @@
 package com.woxloi.serverreplay.api
 
+import com.woxloi.serverreplay.ServerReplay
+
 /**
  * 外部プラグインが参照する公開 API のエントリーポイント。
  *

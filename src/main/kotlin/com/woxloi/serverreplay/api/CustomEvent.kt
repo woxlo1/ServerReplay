@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.api
 
+import com.woxloi.serverreplay.ServerReplay
 import java.util.Collections
 import java.util.LinkedHashMap
 
