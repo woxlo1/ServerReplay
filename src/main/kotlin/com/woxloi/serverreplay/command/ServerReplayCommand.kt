@@ -1,10 +1,22 @@
 package com.woxloi.serverreplay.command
 
-import com.woxloi.serverreplay.core.ConfigManager
-import com.woxloi.serverreplay.core.Messages
-import com.woxloi.serverreplay.core.ModuleManager
-import com.woxloi.serverreplay.core.PluginLogger
-import com.woxloi.serverreplay.replay.ReplayOperations
+import com.woxloi.serverreplay.command.debug.DebugSessionSource
+import com.woxloi.serverreplay.command.debug.DebugSubcommand
+import com.woxloi.serverreplay.command.export.CameraSessionSource
+import com.woxloi.serverreplay.command.export.CinematicExportTarget
+import com.woxloi.serverreplay.command.export.ExportSubcommand
+import com.woxloi.serverreplay.command.help.HelpSubcommand
+import com.woxloi.serverreplay.command.reload.ReloadSubcommand
+import com.woxloi.serverreplay.command.replay.ReplaySubcommand
+import com.woxloi.serverreplay.command.search.SearchSubcommand
+import com.woxloi.serverreplay.command.stats.AnalyticsSessionSource
+import com.woxloi.serverreplay.command.stats.StatsSubcommand
+import com.woxloi.serverreplay.command.status.StatusSubcommand
+import com.woxloi.serverreplay.core.config.ConfigManager
+import com.woxloi.serverreplay.core.message.Messages
+import com.woxloi.serverreplay.core.module.ModuleManager
+import com.woxloi.serverreplay.core.module.PluginLogger
+import com.woxloi.serverreplay.replay.runtime.ReplayOperations
 import org.bukkit.command.Command
 import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender

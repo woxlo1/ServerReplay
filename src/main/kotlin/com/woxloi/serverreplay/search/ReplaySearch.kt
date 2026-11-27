@@ -1,7 +1,8 @@
 package com.woxloi.serverreplay.search
 
-import com.woxloi.serverreplay.recording.EventRecorder
-import com.woxloi.serverreplay.replay.ReplaySession
+import com.woxloi.serverreplay.recording.session.RecordingEvent
+import com.woxloi.serverreplay.recording.session.EventRecorder
+import com.woxloi.serverreplay.replay.file.ReplaySession
 import java.util.Locale
 
 /** 記録検索の上限と既定値。Bukkit に依存しない。 */
@@ -112,7 +113,7 @@ class ReplaySearchEngine {
         return ReplaySearchResult(hits, scanned, truncated)
     }
 
-    private fun matches(event: com.woxloi.serverreplay.recording.RecordingEvent, query: ReplaySearchQuery): Boolean {
+    private fun matches(event: com.woxloi.serverreplay.recording.session.RecordingEvent, query: ReplaySearchQuery): Boolean {
         if (query.type != null && !event.type.equals(query.type, ignoreCase = true)) return false
         if (query.world != null &&
             (event.world == null || !event.world.equals(query.world, ignoreCase = true))

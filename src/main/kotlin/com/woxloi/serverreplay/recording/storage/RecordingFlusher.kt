@@ -1,6 +1,6 @@
 package com.woxloi.serverreplay.recording.storage
 
-import com.woxloi.serverreplay.recording.RecordingBuffer
+import com.woxloi.serverreplay.recording.session.RecordingBuffer
 
 /**
  * バッファからイベントを取り出し、記録ファイルへ書き出す。

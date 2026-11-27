@@ -1,0 +1,425 @@
+package com.woxloi.serverreplay.recording.session
+
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
+import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
+import com.woxloi.serverreplay.recording.snapshot.EntitySnapshot
+import com.woxloi.serverreplay.recording.snapshot.PlayerSnapshot
+import com.woxloi.serverreplay.recording.snapshot.SignSnapshot
+import com.woxloi.serverreplay.recording.snapshot.TerrainBlockSnapshot
+
+/**
+ * ある時点のワールド状態、プレイヤー姿勢、エンティティ姿勢をまとめた不変データ。
+ *
+ * Bukkit に依存しないため、変換結果をサーバーなしで検証できる。
+ */
+data class RecordingSnapshot(
+    val timestampNanos: Long,
+    val world: String,
+    val timeTicks: Long,
+    val raining: Boolean,
+    val thundering: Boolean,
+    val players: List<PlayerSnapshot>,
+    /** プレイヤー以外のエンティティ姿勢。旧形式には存在しないため既定は空。 */
+    val entities: List<EntitySnapshot> = emptyList(),
+
+    /** 参加者周辺の初期地形パッチ。旧形式には存在しないため既定は空。 */
+    val terrain: List<TerrainBlockSnapshot> = emptyList(),
+
+    /** 初期地形内のコンテナ要約。旧形式には存在しないため既定は空。 */
+    val containers: List<ContainerSnapshot> = emptyList(),
+
+    /** 足元の高さにある看板の行。旧形式には存在しないため既定は空。 */
+    val signs: List<SignSnapshot> = emptyList(),
+) {
+    init {
+        require(world.isNotBlank()) { "ワールド名は空にできません。" }
+        require(entities.size <= EntitySnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットのエンティティ数が上限を超えています: ${entities.size}"
+        }
+        require(entities.map { it.uuid }.toSet().size == entities.size) {
+            "スナップショットに重複するエンティティ UUID があります。"
+        }
+        require(terrain.size <= TerrainBlockSnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットの地形ブロック数が上限を超えています: ${terrain.size}"
+        }
+        require(terrain.map { Triple(it.x, it.y, it.z) }.toSet().size == terrain.size) {
+            "スナップショットに重複する地形座標があります。"
+        }
+        require(containers.size <= ContainerSnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットのコンテナ数が上限を超えています: ${containers.size}"
+        }
+        require(containers.map { Triple(it.x, it.y, it.z) }.toSet().size == containers.size) {
+            "スナップショットに重複するコンテナ座標があります。"
+        }
+        val containerItems = containers.sumOf { it.items.size }
+        require(containerItems <= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
+            "スナップショットのコンテナアイテム数が上限を超えています: $containerItems"
+        }
+        require(signs.size <= SignSnapshot.MAX_PER_SNAPSHOT) {
+            "スナップショットの看板数が上限を超えています: ${signs.size}"
+        }
+        require(signs.map { Triple(it.x, it.y, it.z) }.toSet().size == signs.size) {
+            "スナップショットに重複する看板座標があります。"
+        }
+        val signLines = signs.sumOf { it.lines.size }
+        require(signLines <= SignSnapshot.MAX_TOTAL_LINES) {
+            "スナップショットの看板行数が上限を超えています: $signLines"
+        }
+    }
+
+    /** 既存の [RecordingEvent.fields] へ格納できる平坦なマップへ変換する。 */
+    fun toFields(): Map<String, String> {
+        val fields = linkedMapOf(
+            FIELD_TIMESTAMP to timestampNanos.toString(),
+            FIELD_TIME_TICKS to timeTicks.toString(),
+            FIELD_RAINING to raining.toString(),
+            FIELD_THUNDERING to thundering.toString(),
+            FIELD_PLAYER_COUNT to players.size.toString(),
+        )
+        players.forEachIndexed { index, player ->
+            val prefix = "players[$index]."
+            fields[prefix + FIELD_PLAYER_UUID] = player.uuid
+            fields[prefix + FIELD_PLAYER_NAME] = player.name
+            fields[prefix + FIELD_PLAYER_X] = player.x.toString()
+            fields[prefix + FIELD_PLAYER_Y] = player.y.toString()
+            fields[prefix + FIELD_PLAYER_Z] = player.z.toString()
+            fields[prefix + FIELD_PLAYER_YAW] = player.yaw.toString()
+            fields[prefix + FIELD_PLAYER_PITCH] = player.pitch.toString()
+        }
+        // 旧 v1 スナップショットと同じ fields を保つため、空ならキーを追加しない。
+        if (entities.isNotEmpty()) {
+            fields[FIELD_ENTITY_COUNT] = entities.size.toString()
+            entities.forEachIndexed { index, entity ->
+                val prefix = "entities[$index]."
+                fields[prefix + FIELD_ENTITY_UUID] = entity.uuid
+                fields[prefix + FIELD_ENTITY_TYPE] = entity.type
+                fields[prefix + FIELD_ENTITY_X] = entity.x.toString()
+                fields[prefix + FIELD_ENTITY_Y] = entity.y.toString()
+                fields[prefix + FIELD_ENTITY_Z] = entity.z.toString()
+                fields[prefix + FIELD_ENTITY_YAW] = entity.yaw.toString()
+                fields[prefix + FIELD_ENTITY_PITCH] = entity.pitch.toString()
+            }
+        }
+        if (terrain.isNotEmpty()) {
+            fields[FIELD_TERRAIN_COUNT] = terrain.size.toString()
+            terrain.forEachIndexed { index, block ->
+                val prefix = "terrain[$index]."
+                fields[prefix + FIELD_TERRAIN_X] = block.x.toString()
+                fields[prefix + FIELD_TERRAIN_Y] = block.y.toString()
+                fields[prefix + FIELD_TERRAIN_Z] = block.z.toString()
+                fields[prefix + FIELD_TERRAIN_TYPE] = block.type
+            }
+        }
+        if (containers.isNotEmpty()) {
+            fields[FIELD_CONTAINER_COUNT] = containers.size.toString()
+            containers.forEachIndexed { index, container ->
+                val prefix = "containers[$index]."
+                fields[prefix + FIELD_CONTAINER_X] = container.x.toString()
+                fields[prefix + FIELD_CONTAINER_Y] = container.y.toString()
+                fields[prefix + FIELD_CONTAINER_Z] = container.z.toString()
+                fields[prefix + FIELD_CONTAINER_TYPE] = container.type
+                fields[prefix + FIELD_CONTAINER_ITEM_COUNT] = container.items.size.toString()
+                container.items.forEachIndexed { itemIndex, item ->
+                    val itemPrefix = "${prefix}items[$itemIndex]."
+                    fields[itemPrefix + FIELD_CONTAINER_ITEM_SLOT] = item.slot.toString()
+                    fields[itemPrefix + FIELD_CONTAINER_ITEM_MATERIAL] = item.material
+                    fields[itemPrefix + FIELD_CONTAINER_ITEM_AMOUNT] = item.amount.toString()
+                }
+            }
+        }
+        if (signs.isNotEmpty()) {
+            fields[FIELD_SIGN_COUNT] = signs.size.toString()
+            signs.forEachIndexed { index, sign ->
+                val prefix = "signs[$index]."
+                fields[prefix + FIELD_SIGN_X] = sign.x.toString()
+                fields[prefix + FIELD_SIGN_Y] = sign.y.toString()
+                fields[prefix + FIELD_SIGN_Z] = sign.z.toString()
+                fields[prefix + FIELD_SIGN_TYPE] = sign.type
+                fields[prefix + FIELD_SIGN_LINE_COUNT] = sign.lines.size.toString()
+                sign.lines.forEachIndexed { lineIndex, line ->
+                    fields["${prefix}lines[$lineIndex]"] = line
+                }
+            }
+        }
+        return fields
+    }
+
+    companion object {
+        private const val FIELD_TIMESTAMP = "timestamp_nanos"
+        private const val FIELD_TIME_TICKS = "time_ticks"
+        private const val FIELD_RAINING = "raining"
+        private const val FIELD_THUNDERING = "thundering"
+        private const val FIELD_PLAYER_COUNT = "player_count"
+
+        private const val FIELD_PLAYER_UUID = "uuid"
+        private const val FIELD_PLAYER_NAME = "name"
+        private const val FIELD_PLAYER_X = "x"
+        private const val FIELD_PLAYER_Y = "y"
+        private const val FIELD_PLAYER_Z = "z"
+        private const val FIELD_PLAYER_YAW = "yaw"
+        private const val FIELD_PLAYER_PITCH = "pitch"
+
+        private const val FIELD_ENTITY_COUNT = "entity_count"
+        private const val FIELD_ENTITY_UUID = "uuid"
+        private const val FIELD_ENTITY_TYPE = "type"
+        private const val FIELD_ENTITY_X = "x"
+        private const val FIELD_ENTITY_Y = "y"
+        private const val FIELD_ENTITY_Z = "z"
+        private const val FIELD_ENTITY_YAW = "yaw"
+        private const val FIELD_ENTITY_PITCH = "pitch"
+
+        private const val FIELD_TERRAIN_COUNT = "terrain_count"
+        private const val FIELD_TERRAIN_X = "x"
+        private const val FIELD_TERRAIN_Y = "y"
+        private const val FIELD_TERRAIN_Z = "z"
+        private const val FIELD_TERRAIN_TYPE = "type"
+
+        private const val FIELD_CONTAINER_COUNT = "container_count"
+        private const val FIELD_CONTAINER_X = "x"
+        private const val FIELD_CONTAINER_Y = "y"
+        private const val FIELD_CONTAINER_Z = "z"
+        private const val FIELD_CONTAINER_TYPE = "type"
+        private const val FIELD_CONTAINER_ITEM_COUNT = "item_count"
+        private const val FIELD_CONTAINER_ITEM_SLOT = "slot"
+        private const val FIELD_CONTAINER_ITEM_MATERIAL = "material"
+        private const val FIELD_CONTAINER_ITEM_AMOUNT = "amount"
+
+        private const val FIELD_SIGN_COUNT = "sign_count"
+        private const val FIELD_SIGN_X = "x"
+        private const val FIELD_SIGN_Y = "y"
+        private const val FIELD_SIGN_Z = "z"
+        private const val FIELD_SIGN_TYPE = "type"
+        private const val FIELD_SIGN_LINE_COUNT = "line_count"
+
+        /**
+         * [toFields] で平坦化された追加情報からスナップショットを復元する。
+         *
+         * 必須キーが不足している場合はスナップショットではないと判断して null を返す。
+         * 数値・真偽値・プレイヤー情報が不正な場合は日本語の [IllegalArgumentException] を投げる。
+         */
+        fun fromFields(world: String?, fields: Map<String, String>): RecordingSnapshot? {
+            if (world.isNullOrBlank()) return null
+
+            val timestampText = fields[FIELD_TIMESTAMP] ?: return null
+            val timeTicksText = fields[FIELD_TIME_TICKS] ?: return null
+            val rainingText = fields[FIELD_RAINING] ?: return null
+            val thunderingText = fields[FIELD_THUNDERING] ?: return null
+            val playerCountText = fields[FIELD_PLAYER_COUNT] ?: return null
+
+            val timestampNanos = timestampText.toLongOrNull()
+                ?: throw IllegalArgumentException("スナップショットの記録時刻が不正です: $timestampText")
+            val timeTicks = timeTicksText.toLongOrNull()
+                ?: throw IllegalArgumentException("スナップショットのワールド時刻が不正です: $timeTicksText")
+            val raining = rainingText.toBooleanStrictOrNull()
+                ?: throw IllegalArgumentException("スナップショットの降雨状態が不正です: $rainingText")
+            val thundering = thunderingText.toBooleanStrictOrNull()
+                ?: throw IllegalArgumentException("スナップショットの雷雨状態が不正です: $thunderingText")
+            val playerCount = playerCountText.toIntOrNull()
+                ?: throw IllegalArgumentException("スナップショットのプレイヤー数が不正です: $playerCountText")
+            require(playerCount >= 0) { "スナップショットのプレイヤー数が不正です: $playerCount" }
+
+            val players = ArrayList<PlayerSnapshot>(playerCount)
+            repeat(playerCount) { index ->
+                val prefix = "players[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットのプレイヤー情報が不足しています: $prefix$key")
+
+                val uuid = required(FIELD_PLAYER_UUID)
+                val name = required(FIELD_PLAYER_NAME)
+                val x = required(FIELD_PLAYER_X).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの X 座標が不正です: $prefix$FIELD_PLAYER_X")
+                val y = required(FIELD_PLAYER_Y).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの Y 座標が不正です: $prefix$FIELD_PLAYER_Y")
+                val z = required(FIELD_PLAYER_Z).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの Z 座標が不正です: $prefix$FIELD_PLAYER_Z")
+                val yaw = required(FIELD_PLAYER_YAW).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのヨーが不正です: $prefix$FIELD_PLAYER_YAW")
+                val pitch = required(FIELD_PLAYER_PITCH).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのピッチが不正です: $prefix$FIELD_PLAYER_PITCH")
+                players.add(PlayerSnapshot(uuid, name, x, y, z, yaw, pitch))
+            }
+
+            if (fields.containsKey("players[$playerCount].uuid")) {
+                throw IllegalArgumentException("スナップショットのプレイヤー数と実際の内容が一致しません。")
+            }
+
+            val entityCountText = fields[FIELD_ENTITY_COUNT]
+            val entityCount = if (entityCountText == null) {
+                0
+            } else {
+                entityCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ数が不正です: $entityCountText")
+            }
+            require(entityCount in 0..EntitySnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットのエンティティ数が不正です: $entityCount"
+            }
+
+            val entities = ArrayList<EntitySnapshot>(entityCount)
+            repeat(entityCount) { index ->
+                val prefix = "entities[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ情報が不足しています: $prefix$key")
+
+                val uuid = required(FIELD_ENTITY_UUID)
+                val type = required(FIELD_ENTITY_TYPE)
+                val x = required(FIELD_ENTITY_X).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ X 座標が不正です: $prefix$FIELD_ENTITY_X")
+                val y = required(FIELD_ENTITY_Y).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ Y 座標が不正です: $prefix$FIELD_ENTITY_Y")
+                val z = required(FIELD_ENTITY_Z).toDoubleOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティ Z 座標が不正です: $prefix$FIELD_ENTITY_Z")
+                val yaw = required(FIELD_ENTITY_YAW).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティヨーが不正です: $prefix$FIELD_ENTITY_YAW")
+                val pitch = required(FIELD_ENTITY_PITCH).toFloatOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのエンティティピッチが不正です: $prefix$FIELD_ENTITY_PITCH")
+                entities.add(EntitySnapshot(uuid, type, x, y, z, yaw, pitch))
+            }
+            if (fields.containsKey("entities[$entityCount].uuid")) {
+                throw IllegalArgumentException("スナップショットのエンティティ数と実際の内容が一致しません。")
+            }
+
+            val terrainCountText = fields[FIELD_TERRAIN_COUNT]
+            val terrainCount = if (terrainCountText == null) {
+                0
+            } else {
+                terrainCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形ブロック数が不正です: $terrainCountText")
+            }
+            require(terrainCount in 0..TerrainBlockSnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットの地形ブロック数が不正です: $terrainCount"
+            }
+
+            val terrain = ArrayList<TerrainBlockSnapshot>(terrainCount)
+            repeat(terrainCount) { index ->
+                val prefix = "terrain[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットの地形情報が不足しています: $prefix$key")
+
+                val x = required(FIELD_TERRAIN_X).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形 X 座標が不正です: $prefix$FIELD_TERRAIN_X")
+                val y = required(FIELD_TERRAIN_Y).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形 Y 座標が不正です: $prefix$FIELD_TERRAIN_Y")
+                val z = required(FIELD_TERRAIN_Z).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの地形 Z 座標が不正です: $prefix$FIELD_TERRAIN_Z")
+                val type = required(FIELD_TERRAIN_TYPE)
+                terrain.add(TerrainBlockSnapshot(x, y, z, type))
+            }
+            if (fields.containsKey("terrain[$terrainCount].x")) {
+                throw IllegalArgumentException("スナップショットの地形ブロック数と実際の内容が一致しません。")
+            }
+
+            val containerCountText = fields[FIELD_CONTAINER_COUNT]
+            val containerCount = if (containerCountText == null) {
+                0
+            } else {
+                containerCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ数が不正です: $containerCountText")
+            }
+            require(containerCount in 0..ContainerSnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットのコンテナ数が不正です: $containerCount"
+            }
+
+            val containers = ArrayList<ContainerSnapshot>(containerCount)
+            repeat(containerCount) { index ->
+                val prefix = "containers[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ情報が不足しています: $prefix$key")
+
+                val x = required(FIELD_CONTAINER_X).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ X 座標が不正です: $prefix$FIELD_CONTAINER_X")
+                val y = required(FIELD_CONTAINER_Y).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ Y 座標が不正です: $prefix$FIELD_CONTAINER_Y")
+                val z = required(FIELD_CONTAINER_Z).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナ Z 座標が不正です: $prefix$FIELD_CONTAINER_Z")
+                val type = required(FIELD_CONTAINER_TYPE)
+                val itemCount = required(FIELD_CONTAINER_ITEM_COUNT).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットのコンテナアイテム数が不正です: $prefix$FIELD_CONTAINER_ITEM_COUNT")
+                require(itemCount in 0..ContainerSnapshot.MAX_ITEMS_PER_CONTAINER) {
+                    "スナップショットのコンテナアイテム数が不正です: $itemCount"
+                }
+
+                val items = ArrayList<ContainerItemSnapshot>(itemCount)
+                repeat(itemCount) { itemIndex ->
+                    val itemPrefix = "${prefix}items[$itemIndex]."
+                    fun requiredItem(key: String): String = fields[itemPrefix + key]
+                        ?: throw IllegalArgumentException(
+                            "スナップショットのコンテナアイテム情報が不足しています: $itemPrefix$key",
+                        )
+
+                    val slot = requiredItem(FIELD_CONTAINER_ITEM_SLOT).toIntOrNull()
+                        ?: throw IllegalArgumentException("コンテナアイテムのスロットが不正です: $itemPrefix$FIELD_CONTAINER_ITEM_SLOT")
+                    val material = requiredItem(FIELD_CONTAINER_ITEM_MATERIAL)
+                    val amount = requiredItem(FIELD_CONTAINER_ITEM_AMOUNT).toIntOrNull()
+                        ?: throw IllegalArgumentException("コンテナアイテムの個数が不正です: $itemPrefix$FIELD_CONTAINER_ITEM_AMOUNT")
+                    items.add(ContainerItemSnapshot(slot, material, amount))
+                }
+                if (fields.containsKey("${prefix}items[$itemCount].slot")) {
+                    throw IllegalArgumentException("スナップショットのコンテナアイテム数と実際の内容が一致しません。")
+                }
+                containers.add(ContainerSnapshot(x, y, z, type, items.toList()))
+            }
+            if (fields.containsKey("containers[$containerCount].x")) {
+                throw IllegalArgumentException("スナップショットのコンテナ数と実際の内容が一致しません。")
+            }
+
+            val signCountText = fields[FIELD_SIGN_COUNT]
+            val signCount = if (signCountText == null) {
+                0
+            } else {
+                signCountText.toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板数が不正です: $signCountText")
+            }
+            require(signCount in 0..SignSnapshot.MAX_PER_SNAPSHOT) {
+                "スナップショットの看板数が不正です: $signCount"
+            }
+
+            val signs = ArrayList<SignSnapshot>(signCount)
+            repeat(signCount) { index ->
+                val prefix = "signs[$index]."
+                fun required(key: String): String = fields[prefix + key]
+                    ?: throw IllegalArgumentException("スナップショットの看板情報が不足しています: $prefix$key")
+
+                val x = required(FIELD_SIGN_X).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板 X 座標が不正です: $prefix$FIELD_SIGN_X")
+                val y = required(FIELD_SIGN_Y).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板 Y 座標が不正です: $prefix$FIELD_SIGN_Y")
+                val z = required(FIELD_SIGN_Z).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板 Z 座標が不正です: $prefix$FIELD_SIGN_Z")
+                val type = required(FIELD_SIGN_TYPE)
+                val lineCount = required(FIELD_SIGN_LINE_COUNT).toIntOrNull()
+                    ?: throw IllegalArgumentException("スナップショットの看板行数が不正です: $prefix$FIELD_SIGN_LINE_COUNT")
+                require(lineCount in 0..SignSnapshot.MAX_LINES) {
+                    "スナップショットの看板行数が不正です: $lineCount"
+                }
+
+                val lines = ArrayList<String>(lineCount)
+                repeat(lineCount) { lineIndex ->
+                    lines += fields["${prefix}lines[$lineIndex]"]
+                        ?: throw IllegalArgumentException(
+                            "スナップショットの看板行が不足しています: ${prefix}lines[$lineIndex]",
+                        )
+                }
+                if (fields.containsKey("${prefix}lines[$lineCount]")) {
+                    throw IllegalArgumentException("スナップショットの看板行数と実際の内容が一致しません。")
+                }
+                signs.add(SignSnapshot(x, y, z, type, lines.toList()))
+            }
+            if (fields.containsKey("signs[$signCount].x")) {
+                throw IllegalArgumentException("スナップショットの看板数と実際の内容が一致しません。")
+            }
+
+            return RecordingSnapshot(
+                timestampNanos,
+                world,
+                timeTicks,
+                raining,
+                thundering,
+                players,
+                entities,
+                terrain,
+                containers,
+                signs,
+            )
+        }
+    }
+}

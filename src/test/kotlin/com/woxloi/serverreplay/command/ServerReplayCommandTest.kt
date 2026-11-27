@@ -1,18 +1,18 @@
 package com.woxloi.serverreplay.command
 
-import com.woxloi.serverreplay.core.ConfigManager
-import com.woxloi.serverreplay.core.Messages
-import com.woxloi.serverreplay.core.ModuleManager
-import com.woxloi.serverreplay.core.PluginLogger
-import org.bukkit.command.Command
-import org.bukkit.command.CommandSender
-import sun.misc.Unsafe
+import com.woxloi.serverreplay.core.config.ConfigManager
+import com.woxloi.serverreplay.core.message.Messages
+import com.woxloi.serverreplay.core.module.ModuleManager
+import com.woxloi.serverreplay.core.module.PluginLogger
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
 import java.util.logging.Logger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.bukkit.command.Command
+import org.bukkit.command.CommandSender
+import sun.misc.Unsafe
 
 /** /serverreplay の引数なし実行を確認する。 */
 class ServerReplayCommandTest {
