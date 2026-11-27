@@ -77,6 +77,12 @@ class RecordingModule(
         }
     }
 
+    /** 現在の記録セッション。記録が無効、または停止済みなら null。 */
+    internal fun activeSession(): RecordingSession? = manager?.get(SESSION_ID)
+
+    internal fun isRecordingActive(): Boolean =
+        activeSession()?.state == RecordingState.RECORDING
+
     override fun shutdown() {
         val activeManager = manager ?: return
 
