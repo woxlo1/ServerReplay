@@ -127,9 +127,9 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 
 - `recording.integrity`：記録ファイルの SHA-256 マニフェストを 4 行固定・4096 バイト上限で書き出し、サイズとダイジェストの完全一致を検証（非認証・記録フロー未接続）
 - `integration`：サーバー ID を英数字・`-`・`_` の 1〜64 文字に制限し、`recordsRoot/<serverId>/<fileName>` を既存の `ReplayPaths` で安全に解決（Bukkit／記録フロー未接続）
-- `recording.catalog`：固定形式の `.srr` だけをファイル名昇順・最大 1024 件で一覧し、ファイル名・サイズ・マニフェスト有無だけを返す
+- `recording.catalog`：固定形式の `.srr` だけをファイル名昇順・最大 1024 件で一覧し、ファイル名・サイズ・マニフェスト有無だけを返す。省略可能なサーバー ID で `recordsRoot/<serverId>` だけを一覧可能
 - `/sr list`：`serverreplay.status` 権限で保存済み記録を表示（画面は 20 件まで、残りは省略件数。引数、ページング、サーバー別絞り込みは未対応）
-- `/sr list` 接続 7 件を含む合計 412 件のテストが成功
+- サーバー別一覧コアの追加 8 件を含む合計 420 件のテストが成功
 
 詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md)、[解析／コンバット／ヒートマップ／検索設計](docs/PHASE5_ANALYTICS_SEARCH_DESIGN.md)、[Developer API](docs/API.md)、[Phase 7 Developer API 設計](docs/PHASE7_DEVELOPER_API_DESIGN.md) を参照してください。
 

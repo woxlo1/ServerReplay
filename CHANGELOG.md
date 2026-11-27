@@ -119,6 +119,9 @@
 - 記録一覧のサーバー不要テスト 9 件を追加し、合計 405 件のテストが成功。ダイジェスト検証、ページング、コマンド／UI 接続は未実施。
 - `command.list`：`RecordingCatalogSource` / `DirectoryRecordingCatalogSource` が `recording.catalog` を `/sr list` へ接続。`serverreplay.status` 権限、引数拒否、空一覧、ファイル名・サイズ・マニフェスト有無の表示、上限超過時の省略件数、失敗種別ごとの日本語メッセージを追加。
 - `plugin.yml` の使用法と README のコマンド表へ `/sr list` を追加。`/sr list` 接続 7 件を含む合計 412 件のテストが成功。ページング、サーバー別絞り込み、ダイジェスト検証、UI 接続、実サーバー検証は未実施。
+- `integration`：`ServerRecordingLayout.resolveDirectory` と `ServerRecordingDirectoryResult` を追加し、サーバー ID だけから安全なディレクトリを解決。ファイルパス解決と同じ検証を共有する。
+- `recording.catalog`：`RecordingCatalog.list(recordsDirectory, serverId)` がサーバー別ディレクトリだけを一覧し、`InvalidServerId` / `PathRejected` を理由コードとして返す。
+- サーバー別一覧コアの追加テスト 8 件を含む合計 420 件のテストが成功。コマンドのサーバー ID 引数、ページング、ダイジェスト検証、UI 接続、実サーバー検証は未実施。
 
 ### Fixed
 
