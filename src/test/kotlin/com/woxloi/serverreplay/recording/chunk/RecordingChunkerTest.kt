@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 記録のチャンク分割と一覧検証を確認する。 */
+/** 記録のチャンク分割、一覧検証、再結合を確認する。 */
 class RecordingChunkerTest {
 
     private lateinit var root: Path
@@ -132,6 +132,127 @@ class RecordingChunkerTest {
     }
 
     @Test
+    fun `検証済みチャンクを元のファイル名で再結合できる`() {
+        val source = writeSource("server.srr", 7)
+        assertTrue(RecordingChunker.split(sourceDir, "server.srr", targetDir, 3) is ChunkSplitResult.Success)
+
+        val result = RecordingChunker.join(targetDir, "server.chunks.txt")
+
+        assertTrue(result is ChunkJoinResult.Success)
+        assertEquals("server.srr", result.fileName)
+        assertEquals(7, result.eventCount)
+        assertEquals(Files.size(targetDir.resolve("server.srr")), result.sizeBytes)
+        val original = RecordingFileReader.read(Files.newInputStream(source))
+        val rejoined = RecordingFileReader.read(Files.newInputStream(targetDir.resolve("server.srr")))
+        assertEquals(original.sessionId, rejoined.sessionId)
+        assertEquals(original.createdAtNanos, rejoined.createdAtNanos)
+        assertEquals(original.events, rejoined.events)
+    }
+
+    @Test
+    fun `明示したターゲット名で再結合できる`() {
+        writeSource("server.srr", 5)
+        assertTrue(RecordingChunker.split(sourceDir, "server.srr", targetDir, 2) is ChunkSplitResult.Success)
+
+        val result = RecordingChunker.join(targetDir, "server.chunks.txt", "restored.srr")
+
+        assertTrue(result is ChunkJoinResult.Success)
+        assertEquals("restored.srr", result.fileName)
+        assertEquals(5, result.eventCount)
+        assertEquals(5, RecordingFileReader.read(Files.newInputStream(targetDir.resolve("restored.srr"))).events.size)
+        assertFalse(Files.exists(targetDir.resolve("server.srr")))
+    }
+
+    @Test
+    fun `改ざんチャンクと欠落一覧は再結合でも拒否する`() {
+        writeSource("server.srr", 3)
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+        val chunk = targetDir.resolve(split.manifest.chunks.first().fileName)
+        val bytes = Files.readAllBytes(chunk)
+        bytes[bytes.lastIndex] = (bytes[bytes.lastIndex].toInt() xor 0x01).toByte()
+        Files.write(chunk, bytes)
+
+        assertEquals(
+            ChunkJoinResult.DigestMismatch(split.manifest.chunks.first().fileName),
+            RecordingChunker.join(targetDir, "server.chunks.txt"),
+        )
+        assertEquals(
+            ChunkJoinResult.ManifestMissing,
+            RecordingChunker.join(targetDir, "missing.chunks.txt"),
+        )
+    }
+
+    @Test
+    fun `不正な出力名、入力との衝突、既存ファイルを拒否する`() {
+        writeSource("server.srr", 3)
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+        Files.write(targetDir.resolve("server.srr"), "occupied".toByteArray(StandardCharsets.UTF_8))
+
+        assertEquals(
+            ChunkJoinResult.InvalidTargetFileName,
+            RecordingChunker.join(targetDir, "server.chunks.txt", "../bad.srr"),
+        )
+        assertEquals(
+            ChunkJoinResult.InvalidTargetFileName,
+            RecordingChunker.join(targetDir, "server.chunks.txt", split.manifest.chunks.first().fileName),
+        )
+        assertEquals(
+            ChunkJoinResult.TargetExists,
+            RecordingChunker.join(targetDir, "server.chunks.txt"),
+        )
+    }
+
+    @Test
+    fun `一覧と一致しないチャンク内容は再結合で拒否する`() {
+        writeSource("server.srr", 3)
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+        assertEquals(
+            ChunkVerification.Verified(split.manifest),
+            RecordingChunker.verify(targetDir, "server.chunks.txt"),
+        )
+
+        rewriteChunk(split.manifest.chunks.first().fileName, "other-session", listOf(0L, 1L))
+
+        assertEquals(
+            ChunkJoinResult.ChunkMetadataMismatch(split.manifest.chunks.first().fileName),
+            RecordingChunker.join(targetDir, "server.chunks.txt"),
+        )
+    }
+
+    @Test
+    fun `チャンク内の連番が単調増加でない場合は拒否する`() {
+        writeSource("server.srr", 3)
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+
+        rewriteChunk(split.manifest.chunks.first().fileName, "session-1", listOf(0L, 0L))
+
+        assertEquals(
+            ChunkJoinResult.ChunkMetadataMismatch(split.manifest.chunks.first().fileName),
+            RecordingChunker.join(targetDir, "server.chunks.txt"),
+        )
+    }
+
+    @Test
+    fun `形式v1として読めないチャンクは拒否する`() {
+        writeSource("server.srr", 3)
+        val split = RecordingChunker.split(sourceDir, "server.srr", targetDir, 2)
+        assertTrue(split is ChunkSplitResult.Success)
+        val fileName = split.manifest.chunks.first().fileName
+
+        Files.write(targetDir.resolve(fileName), "not a recording".toByteArray(StandardCharsets.UTF_8))
+        refreshManifestEntry(fileName)
+
+        assertEquals(
+            ChunkJoinResult.InvalidChunkFormat(fileName),
+            RecordingChunker.join(targetDir, "server.chunks.txt"),
+        )
+    }
+
+    @Test
     fun `不正な引数と存在しない元ファイルを拒否する`() {
         writeSource("server.srr", 2)
 
@@ -182,6 +303,37 @@ class RecordingChunkerTest {
             }
         }
         return target
+    }
+
+    private fun rewriteChunk(fileName: String, sessionId: String, sequences: List<Long>) {
+        Files.newOutputStream(targetDir.resolve(fileName)).use { output ->
+            RecordingFileWriter(output, sessionId, 1_000L).use { writer ->
+                sequences.forEach { sequence ->
+                    writer.write(
+                        RecordingEvent(
+                            sequence = sequence,
+                            timestampNanos = 1_000L + sequence,
+                            type = "TEST",
+                            world = "world",
+                            fields = mapOf("index" to sequence.toString()),
+                        ),
+                    )
+                }
+            }
+        }
+        refreshManifestEntry(fileName)
+    }
+
+    private fun refreshManifestEntry(fileName: String) {
+        val manifest = targetDir.resolve("server.chunks.txt")
+        val lines = String(Files.readAllBytes(manifest), StandardCharsets.UTF_8).dropLast(1).split('\n').toMutableList()
+        val index = lines.indexOfFirst { it.startsWith("chunk=") && it.split('|')[1] == fileName }
+        check(index >= 0) { "対象チャンクが一覧にありません: $fileName" }
+        val fields = lines[index].split('|').toMutableList()
+        fields[5] = Files.size(targetDir.resolve(fileName)).toString()
+        fields[6] = sha256(targetDir.resolve(fileName))
+        lines[index] = fields.joinToString("|")
+        Files.write(manifest, (lines.joinToString("\n") + "\n").toByteArray(StandardCharsets.UTF_8))
     }
 
     private fun sha256(path: Path): String {
