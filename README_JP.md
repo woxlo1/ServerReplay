@@ -8,7 +8,7 @@ ServerReplay は Minecraft サーバー内の出来事を記録し、再生し�
 
 ## 実装状況
 
-Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）に加え、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドが実装されています。Paper 1.21.8 + Multiverse-Core 5.8.2 のスモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。参加者足元の 8×8 だけを記録して専用ワールドへ先に適用する初期地形の第一段もサーバー不要テストのみで実装済みです。チャット本文は `recording.chat-enabled: true` のときだけ記録し、リプレイ専用ワールドの参加者へ日本語の行として表示する第一段もサーバー不要テストのみで実装済みです。初期地形パッチ内のコンテナ、初期地形の床面上にある看板 4 行、コンテナ操作後の確定内容もサーバー不要テストのみで記録・適用する第一段を実装済みです。Phase 3 のデバッガーコア（イベントトレース、ブレークポイント、Inspector）もサーバー不要テストのみで実装済みです。`/sr debug <file> <millis> [type] [world] [sequence]` から保存済みファイルを明示指定して任意時刻を検査できる第一段もサーバー不要テストのみで実装済みです。Phase 6 のカメラ経路・`.camera.txt` エクスポートと `/sr export <file> [focus] [interval-millis]`、Phase 5 の参加者／ブロック統計・ヒートマップ・上限付き検索と `/sr stats <file> [cell-size]` / `/sr search <file> <text> [limit]` も接続済みです。コンバットは将来契約のみを定義し、現行 recorder にイベントが無いため記録なしを返します。Phase 7 の Developer API は公開契約・不変値・記録セッションへの変換コアを追加済みで、`ServerReplay` へのインストールは未接続です。連続的なプレイヤー／エンティティ移動、AI、完全な NBT、完全なインベントリ履歴、全ワールド再構築、看板の装飾・裏面、E2E、一般提供は主張しません。
+Phase 0（プロジェクト基盤）、Phase 1（Recording Foundation）の基盤・設定・イベント取得・スナップショット・バイナリ形式 v1 の読み書き・バッファからファイルへの保存、Phase 2（Basic Replay）のサーバー不要なコア（タイムライン、再生カーソル、スナップショット時刻索引、再生セッション、状態投影）に加え、Bukkit 側の再生 service / モジュール / `/sr replay` コマンドが実装されています。Paper 1.21.8 + Multiverse-Core 5.8.2 のスモークでは、status/log 操作、不正パス拒否、停止時のタスク解除、隔離ワールドの作成 / 削除に加え、記録済みブロックの配置 / 破壊が隔離ワールドへ実際に適用され、元ワールドが不変であることを確認しました（[エビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)）。スナップショット由来の参加者姿勢をリプレイ専用ワールドへ適用する第一段はサーバー不要テストのみで実装済みで、Paper スモークは未実施です。スナップショット由来のエンティティ姿勢を専用ワールドへ生成・更新する第一段もサーバー不要テストのみで実装済みです。参加者足元の 8×8 だけを記録して専用ワールドへ先に適用する初期地形の第一段もサーバー不要テストのみで実装済みです。チャット本文は `recording.chat-enabled: true` のときだけ記録し、リプレイ専用ワールドの参加者へ日本語の行として表示する第一段もサーバー不要テストのみで実装済みです。初期地形パッチ内のコンテナ、初期地形の床面上にある看板 4 行、コンテナ操作後の確定内容もサーバー不要テストのみで記録・適用する第一段を実装済みです。Phase 3 のデバッガーコア（イベントトレース、ブレークポイント、Inspector）もサーバー不要テストのみで実装済みです。`/sr debug <file> <millis> [type] [world] [sequence]` から保存済みファイルを明示指定して任意時刻を検査できる第一段もサーバー不要テストのみで実装済みです。Phase 6 のカメラ経路・`.camera.txt` エクスポートと `/sr export <file> [focus] [interval-millis]`、Phase 5 の参加者／ブロック統計・ヒートマップ・上限付き検索と `/sr stats <file> [cell-size]` / `/sr search <file> <text> [limit]` も接続済みです。コンバットは将来契約のみを定義し、現行 recorder にイベントが無いため記録なしを返します。Phase 7 の Developer API は公開契約・不変値・記録セッションへの変換コアに加え、`ServerReplay` のライフサイクルへの `ApiModule` 接続を追加済みです（サーバー不要テストのみ）。連続的なプレイヤー／エンティティ移動、AI、完全な NBT、完全なインベントリ履歴、全ワールド再構築、看板の装飾・裏面、E2E、一般提供は主張しません。
 
 ### 実装済み
 
@@ -115,18 +115,19 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `AnalyticsSessionSource` / `ReplayFileAnalyticsSessionSource`：正規化済みパスだけを開き、パス拒否と読み込み失敗を分類
 - コマンド接続 21 件を含む合計 351 件のテストが成功
 
-### Phase 7 の Developer API（サーバー不要コアのみ、`ServerReplay` への接続は未実施）
+### Phase 7 の Developer API（コアと `ApiModule` 接続済み、サーバー不要テストのみ）
 
 - `ServerReplayApi` / `CustomEvent` / `CustomEventAck`：Bukkit 型を含まない公開契約と検証済み不変値（API バージョン 1.0.0）
-- `ServerReplayApiProvider.get()`：未接続時は `UnavailableServerReplayApi` を返し、例外ではなく `UNAVAILABLE`
+- `ServerReplayApiProvider.get()`：プラグイン有効時にインストールされ、停止後や未インストール時は `UnavailableServerReplayApi` を返す
 - `SessionCustomEventSink`：内部種別を `CUSTOM:<pluginId>:<type>` として名前空間を分け、既存記録セッションへ委譲
-- 追加 17 件のサーバー不要テストで合計 368 件が成功
+- `ApiModule`：初期化時に一度だけ公開し、停止時に同一インスタンスだけを解除（二重インストールは失敗）
+- 追加 23 件のサーバー不要テストで合計 374 件が成功
 
 詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md)、[解析／コンバット／ヒートマップ／検索設計](docs/PHASE5_ANALYTICS_SEARCH_DESIGN.md)、[Developer API](docs/API.md)、[Phase 7 Developer API 設計](docs/PHASE7_DEVELOPER_API_DESIGN.md) を参照してください。
 
 ### 未実装
 
-Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API のプラグイン接続と拡張領域、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
+Zstandard 圧縮、SQLite インデックス、チャンク分割、改ざん検証、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API の拡張領域、マルチサーバー対応。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 
@@ -148,7 +149,7 @@ ServerReplay/
 
 Phase 0 では、空のパッケージや意味のないプレースホルダークラスは作成していません。
 `recording/`、`recording/format/`、`recording/storage/` は Phase 1 で、`replay/` は Phase 2 の初期スライスで、それぞれ実装を追加した時点で作成しました。
-`debugger/` は Phase 3 のコア追加時に作成済みです。`camera/` は Phase 6 の、`analytics/` / `combat/` / `search/` は Phase 5 のコア追加時に作成しました。`api/` は Phase 7 の第一段で追加しました。`world/` / `integration/` などは、対応する実装を追加する時点で作成します。
+`debugger/` は Phase 3 のコア追加時に作成済みです。`camera/` は Phase 6 の、`analytics/` / `combat/` / `search/` は Phase 5 のコア追加時に作成しました。`api/` は Phase 7 の公開契約と接続段階で追加しました。`world/` / `integration/` などは、対応する実装を追加する時点で作成します。
 
 ## 開発ルール
 
