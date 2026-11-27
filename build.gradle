@@ -23,6 +23,8 @@ dependencies {
     compileOnly 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
     // Multiverse-Core は任意依存。サーバーが提供するため成果物へ同梱しない。
     compileOnly 'org.mvplugins.multiverse.core:multiverse-core:5.8.2'
+    // 記録圧縮用の Zstandard 実装。ネイティブ連携のためクラス名を変更せず成果物へ同梱する。
+    implementation 'com.github.luben:zstd-jni:1.6.0-1'
     testImplementation 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
     testImplementation 'org.jetbrains.kotlin:kotlin-test:2.1.20'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
@@ -87,6 +89,14 @@ tasks.register('verifyJarContents') {
             }
             if (names.any { it.startsWith('org/mvplugins/') }) {
                 throw new GradleException('任意依存の Multiverse-Core が JAR へ同梱されています。')
+            }
+            if (!names.contains('com/github/luben/zstd/ZstdInputStream.class') ||
+                !names.contains('com/github/luben/zstd/ZstdOutputStream.class')) {
+                throw new GradleException('Zstandard の Java クラスがリロケートされずに同梱されていません。')
+            }
+            if (!names.any { it.startsWith('linux/amd64/') && it.endsWith('.so') } ||
+                !names.any { it.startsWith('win/amd64/') && it.endsWith('.dll') }) {
+                throw new GradleException('Zstandard の主要プラットフォーム向けネイティブライブラリが同梱されていません。')
             }
         } finally {
             zip.close()
