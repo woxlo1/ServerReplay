@@ -134,6 +134,11 @@
 - `recording.compression`：`RecordingCompressor.compress` / `decompress` が `SRZSTD01` + バージョン 1 + 展開後サイズ + SHA-256 の 52 バイトヘッダーと Zstandard フレームを扱う。展開時にサイズ、ダイジェスト、Zstandard データ、形式 v1 を検証し、固定形式のファイル名だけを許し、既存ファイルを上書きしない。
 - Zstandard 圧縮コンテナのサーバー不要テスト 9 件を追加し、合計 455 件のテストが成功。自動圧縮・記録フロー／再生への接続、UI、実サーバー、複数 OS でのネイティブライブラリ動作は未検証。
 - `docs/research/ZSTD_DEPENDENCY.md`：Maven Central、公式 README、GitHub Advisory の確認内容とアクセス日を記録。
+- `org.xerial:sqlite-jdbc:3.54.1.0` 依存を追加し、成果物に JDBC クラスと主要 OS のネイティブライブラリが同梱されることを `verifyJarContents` で検証。
+- `recording.index`：`RecordingIndex.rebuild` が未圧縮の形式 v1 `.srr` から固定名 `recordings.db` の SQLite インデックスを一時データベースへ構築し、`PRAGMA quick_check` 後に atomic move で公開。上限は 1024 ファイル、100 万イベント、100 万検索テキスト行。
+- `RecordingIndex.search`：種別・ワールド・イベント項目の先頭 256 文字を対象に、パラメータ付き `PreparedStatement` と `LIKE` エスケープで上限付き検索。既定 20 件、最大 100 件、結果はファイル名・連番・行番号の昇順。
+- SQLite インデックスのサーバー不要テスト 10 件を追加し、合計 465 件のテストが成功。自動再構築・記録フロー／`/sr` コマンド／UI 接続、圧縮済み `.srr.zst` のインデックス化、実サーバー、複数 OS でのネイティブライブラリ動作は未実装／未検証。
+- `docs/research/SQLITE_DEPENDENCY.md`：Maven Central、公式 README、GitHub Advisory の確認内容とアクセス日を記録。
 
 ### Fixed
 
@@ -144,5 +149,5 @@
 
 ### Not implemented
 
-- Zstandard 圧縮の自動化・記録フロー接続、SQLite インデックス、認証付き改ざん検証（簡易 SHA-256 マニフェストと固定一覧の検証は追加済み）。
+- Zstandard 圧縮の自動化・記録フロー接続、SQLite インデックスの自動再構築・記録フロー／`/sr` コマンド／UI 接続・圧縮済み `.srr.zst` のインデックス化、認証付き改ざん検証（簡易 SHA-256 マニフェストと固定一覧の検証は追加済み）。
 - 全ワールド再構築、連続的なプレイヤー／エンティティ移動の記録・補間、エンティティ AI / NBT / 生成・削除イベント、チャット整形・チャンネル・完全な NBT、完全なインベントリ履歴、看板の装飾・裏面、デバッガーの UI 接続とタイムトラベル操作、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API の拡張領域、マルチサーバー同期と共有ストレージ（サーバー ID 検証と記録レイアウト解決の基盤は追加済み）。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢・局所地形・チャット・コンテナ・看板・コンテナ操作イベント・デバッガーコアと `/sr debug`・カメラ／シネマティック／エクスポートコア・`/sr export`・解析／検索コアと `/sr stats` / `/sr search`、Developer API コアとプラグイン接続のサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
