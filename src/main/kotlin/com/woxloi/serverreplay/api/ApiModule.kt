@@ -1,9 +1,9 @@
 package com.woxloi.serverreplay.api
 
-import com.woxloi.serverreplay.core.ConsoleMessages
-import com.woxloi.serverreplay.core.ModuleInitializationException
-import com.woxloi.serverreplay.core.ServerReplayModule
-import com.woxloi.serverreplay.recording.RecordingSession
+import com.woxloi.serverreplay.core.message.ConsoleMessages
+import com.woxloi.serverreplay.core.module.ModuleInitializationException
+import com.woxloi.serverreplay.core.module.ServerReplayModule
+import com.woxloi.serverreplay.recording.session.RecordingSession
 
 /**
  * 記録モジュールの状態を公開 API へ接続するライフサイクルモジュール。

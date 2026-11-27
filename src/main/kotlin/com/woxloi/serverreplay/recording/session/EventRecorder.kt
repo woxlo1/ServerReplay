@@ -1,0 +1,160 @@
+package com.woxloi.serverreplay.recording.session
+
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
+import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
+
+/**
+ * イベント取得側から渡された値を、記録セッションへ渡す変換層。
+ *
+ * Bukkit のオブジェクトは受け取らず、文字列と整数だけを受け取る。
+ * これにより、記録内容をサーバーなしで検証できる。
+ *
+ * 現在の対象は参加・退出・ブロック破壊・ブロック設置、opt-in のチャット本文、
+ * コンテナ操作後のスロット要約である。プレイヤー移動は高頻度のため未対象。
+ */
+class EventRecorder(private val session: RecordingSession) {
+
+    fun playerJoin(playerName: String, world: String?) {
+        session.record(
+            type = TYPE_PLAYER_JOIN,
+            world = world,
+            fields = mapOf(FIELD_PLAYER to playerName),
+        )
+    }
+
+    fun playerQuit(playerName: String, world: String?) {
+        session.record(
+            type = TYPE_PLAYER_QUIT,
+            world = world,
+            fields = mapOf(FIELD_PLAYER to playerName),
+        )
+    }
+
+    /** チャット本文を記録する。空、制御文字、上限超過はすべて拒否する。 */
+    fun playerChat(playerName: String, world: String?, message: String) {
+        require(isSafeText(playerName, MAX_NAME_LENGTH)) {
+            "チャット発言者名が不正です: $playerName"
+        }
+        require(world == null || isSafeText(world, MAX_WORLD_LENGTH)) {
+            "チャットのワールド名が不正です: $world"
+        }
+        require(isSafeText(message, MAX_MESSAGE_LENGTH)) {
+            "チャット本文が空、制御文字を含む、または上限を超えています。"
+        }
+        session.record(
+            type = TYPE_PLAYER_CHAT,
+            world = world,
+            fields = mapOf(FIELD_PLAYER to playerName, FIELD_MESSAGE to message),
+        )
+    }
+
+    fun blockBreak(playerName: String, world: String?, blockType: String, x: Int, y: Int, z: Int) {
+        session.record(
+            type = TYPE_BLOCK_BREAK,
+            world = world,
+            fields = blockFields(playerName, blockType, x, y, z),
+        )
+    }
+
+    fun blockPlace(playerName: String, world: String?, blockType: String, x: Int, y: Int, z: Int) {
+        session.record(
+            type = TYPE_BLOCK_PLACE,
+            world = world,
+            fields = blockFields(playerName, blockType, x, y, z),
+        )
+    }
+
+    /**
+     * コンテナ操作後の全スロットを記録する。
+     *
+     * NBT やアイテムメタデータは扱わず、非空スロットの Material.name と個数だけを渡す。
+     * 座標、種別、スロット、個数が不正なら記録しない。
+     */
+    fun containerChange(
+        playerName: String,
+        world: String?,
+        blockType: String,
+        x: Int,
+        y: Int,
+        z: Int,
+        items: List<ContainerItemSnapshot>,
+    ) {
+        require(isSafeText(playerName, MAX_NAME_LENGTH)) {
+            "コンテナ操作者の名前が不正です: $playerName"
+        }
+        require(world == null || isSafeText(world, MAX_WORLD_LENGTH)) {
+            "コンテナ操作のワールド名が不正です: $world"
+        }
+        // コンテナ要約の既存検証をそのまま使い、不正値を記録境界で拒否する。
+        ContainerSnapshot(x, y, z, blockType, items)
+        session.record(
+            type = TYPE_CONTAINER_CHANGE,
+            world = world,
+            fields = containerChangeFields(playerName, blockType, x, y, z, items),
+        )
+    }
+
+    private fun blockFields(playerName: String, blockType: String, x: Int, y: Int, z: Int) = mapOf(
+        FIELD_PLAYER to playerName,
+        FIELD_BLOCK_TYPE to blockType,
+        FIELD_X to x.toString(),
+        FIELD_Y to y.toString(),
+        FIELD_Z to z.toString(),
+    )
+
+    companion object {
+        const val TYPE_PLAYER_JOIN = "PLAYER_JOIN"
+        const val TYPE_PLAYER_QUIT = "PLAYER_QUIT"
+        const val TYPE_PLAYER_CHAT = "PLAYER_CHAT"
+        const val TYPE_BLOCK_BREAK = "BLOCK_BREAK"
+        const val TYPE_BLOCK_PLACE = "BLOCK_PLACE"
+        const val TYPE_CONTAINER_CHANGE = "CONTAINER_CHANGE"
+
+        const val FIELD_PLAYER = "player"
+        const val FIELD_MESSAGE = "message"
+        const val FIELD_BLOCK_TYPE = "block_type"
+        const val FIELD_X = "x"
+        const val FIELD_Y = "y"
+        const val FIELD_Z = "z"
+        const val FIELD_ITEM_COUNT = "item_count"
+        const val FIELD_ITEM_SLOT = "slot"
+        const val FIELD_ITEM_MATERIAL = "material"
+        const val FIELD_ITEM_AMOUNT = "amount"
+
+        const val MAX_NAME_LENGTH = 64
+        const val MAX_WORLD_LENGTH = 64
+        const val MAX_MESSAGE_LENGTH = 256
+
+        /** [containerChange] がセッションへ渡す平坦な fields を組み立てる。 */
+        fun containerChangeFields(
+            playerName: String,
+            blockType: String,
+            x: Int,
+            y: Int,
+            z: Int,
+            items: List<ContainerItemSnapshot>,
+        ): Map<String, String> {
+            val fields = linkedMapOf(
+                FIELD_PLAYER to playerName,
+                FIELD_BLOCK_TYPE to blockType,
+                FIELD_X to x.toString(),
+                FIELD_Y to y.toString(),
+                FIELD_Z to z.toString(),
+                FIELD_ITEM_COUNT to items.size.toString(),
+            )
+            items.forEachIndexed { index, item ->
+                val prefix = "items[$index]."
+                fields[prefix + FIELD_ITEM_SLOT] = item.slot.toString()
+                fields[prefix + FIELD_ITEM_MATERIAL] = item.material
+                fields[prefix + FIELD_ITEM_AMOUNT] = item.amount.toString()
+            }
+            return fields
+        }
+
+        /** 表示が壊れる制御文字と空文字を拒否する。前後の空白も保存しない。 */
+        fun isSafeText(value: String, maxLength: Int): Boolean =
+            value.isNotBlank() &&
+                value.length <= maxLength &&
+                !value.any { Character.isISOControl(it) }
+    }
+}

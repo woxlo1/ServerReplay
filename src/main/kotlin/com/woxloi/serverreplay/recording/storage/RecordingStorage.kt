@@ -1,8 +1,8 @@
 package com.woxloi.serverreplay.recording.storage
 
-import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.format.RecordingFileWriter
 import com.woxloi.serverreplay.recording.format.RecordingFormat
+import com.woxloi.serverreplay.recording.session.RecordingEvent
 import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.File

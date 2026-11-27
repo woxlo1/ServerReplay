@@ -1,10 +1,10 @@
 package com.woxloi.serverreplay.command
 
-import org.bukkit.command.CommandSender
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import org.bukkit.command.CommandSender
 
 /** SubcommandRegistry の検索と一覧取得を確認する。 */
 class SubcommandRegistryTest {

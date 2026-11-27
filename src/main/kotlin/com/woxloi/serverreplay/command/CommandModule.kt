@@ -1,12 +1,16 @@
 package com.woxloi.serverreplay.command
 
-import com.woxloi.serverreplay.core.ConfigManager
-import com.woxloi.serverreplay.core.ConsoleMessages
-import com.woxloi.serverreplay.core.ModuleInitializationException
-import com.woxloi.serverreplay.core.ModuleManager
-import com.woxloi.serverreplay.core.PluginLogger
-import com.woxloi.serverreplay.core.ServerReplayModule
-import com.woxloi.serverreplay.replay.ReplayOperations
+import com.woxloi.serverreplay.command.debug.DebugSessionSource
+import com.woxloi.serverreplay.command.export.CameraSessionSource
+import com.woxloi.serverreplay.command.export.CinematicExportTarget
+import com.woxloi.serverreplay.command.stats.AnalyticsSessionSource
+import com.woxloi.serverreplay.core.config.ConfigManager
+import com.woxloi.serverreplay.core.message.ConsoleMessages
+import com.woxloi.serverreplay.core.module.ModuleInitializationException
+import com.woxloi.serverreplay.core.module.ModuleManager
+import com.woxloi.serverreplay.core.module.PluginLogger
+import com.woxloi.serverreplay.core.module.ServerReplayModule
+import com.woxloi.serverreplay.replay.runtime.ReplayOperations
 import org.bukkit.command.PluginCommand
 import org.bukkit.plugin.java.JavaPlugin
 

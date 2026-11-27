@@ -1,7 +1,7 @@
 package com.woxloi.serverreplay.analytics
 
-import com.woxloi.serverreplay.recording.EventRecorder
-import com.woxloi.serverreplay.replay.ReplaySession
+import com.woxloi.serverreplay.recording.session.EventRecorder
+import com.woxloi.serverreplay.replay.file.ReplaySession
 import java.util.TreeMap
 import kotlin.math.max
 

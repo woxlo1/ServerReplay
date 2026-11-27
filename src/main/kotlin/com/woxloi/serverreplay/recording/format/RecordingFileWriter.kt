@@ -1,6 +1,6 @@
 package com.woxloi.serverreplay.recording.format
 
-import com.woxloi.serverreplay.recording.RecordingEvent
+import com.woxloi.serverreplay.recording.session.RecordingEvent
 import java.io.Closeable
 import java.io.DataOutputStream
 import java.io.OutputStream

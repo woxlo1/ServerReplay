@@ -1,8 +1,7 @@
 package com.woxloi.serverreplay.recording.storage
 
-import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.format.RecordingFileReader
-import org.junit.jupiter.api.io.TempDir
+import com.woxloi.serverreplay.recording.session.RecordingEvent
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -11,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
 
 /** RecordingStorage のファイル公開と検証を確認する。 */
 class RecordingStorageTest {

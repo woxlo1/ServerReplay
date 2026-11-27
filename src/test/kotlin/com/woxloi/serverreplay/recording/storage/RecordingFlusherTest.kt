@@ -1,15 +1,15 @@
 package com.woxloi.serverreplay.recording.storage
 
-import com.woxloi.serverreplay.recording.RecordingBuffer
-import com.woxloi.serverreplay.recording.RecordingEvent
 import com.woxloi.serverreplay.recording.format.RecordingFileReader
-import org.junit.jupiter.api.io.TempDir
+import com.woxloi.serverreplay.recording.session.RecordingBuffer
+import com.woxloi.serverreplay.recording.session.RecordingEvent
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
 
 /** RecordingFlusher の排水と保存を確認する。 */
 class RecordingFlusherTest {

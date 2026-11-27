@@ -2,25 +2,25 @@ package com.woxloi.serverreplay
 
 import com.woxloi.serverreplay.api.ApiModule
 import com.woxloi.serverreplay.command.CommandModule
-import com.woxloi.serverreplay.command.ReplayFileAnalyticsSessionSource
-import com.woxloi.serverreplay.command.ReplayFileCameraSessionSource
-import com.woxloi.serverreplay.command.ReplayFileCinematicExportTarget
-import com.woxloi.serverreplay.command.ReplayFileDebugSessionSource
-import com.woxloi.serverreplay.core.ConfigManager
-import com.woxloi.serverreplay.core.ConsoleMessages
-import com.woxloi.serverreplay.core.ConfigurationModule
-import com.woxloi.serverreplay.core.ModuleManager
-import com.woxloi.serverreplay.core.PluginLogger
-import com.woxloi.serverreplay.recording.RecordingModule
-import com.woxloi.serverreplay.replay.BukkitReplayNotifier
-import com.woxloi.serverreplay.replay.BukkitReplayPlaybackTarget
-import com.woxloi.serverreplay.replay.BukkitReplayScheduler
-import com.woxloi.serverreplay.replay.MultiverseReplayWorldGateway
-import com.woxloi.serverreplay.replay.ReplayModule
-import com.woxloi.serverreplay.replay.ReplayService
-import org.bukkit.plugin.java.JavaPlugin
+import com.woxloi.serverreplay.command.debug.ReplayFileDebugSessionSource
+import com.woxloi.serverreplay.command.export.ReplayFileCameraSessionSource
+import com.woxloi.serverreplay.command.export.ReplayFileCinematicExportTarget
+import com.woxloi.serverreplay.command.stats.ReplayFileAnalyticsSessionSource
+import com.woxloi.serverreplay.core.config.ConfigManager
+import com.woxloi.serverreplay.core.config.ConfigurationModule
+import com.woxloi.serverreplay.core.message.ConsoleMessages
+import com.woxloi.serverreplay.core.module.ModuleManager
+import com.woxloi.serverreplay.core.module.PluginLogger
+import com.woxloi.serverreplay.recording.session.RecordingModule
+import com.woxloi.serverreplay.replay.runtime.BukkitReplayNotifier
+import com.woxloi.serverreplay.replay.runtime.BukkitReplayPlaybackTarget
+import com.woxloi.serverreplay.replay.runtime.BukkitReplayScheduler
+import com.woxloi.serverreplay.replay.runtime.MultiverseReplayWorldGateway
+import com.woxloi.serverreplay.replay.runtime.ReplayModule
+import com.woxloi.serverreplay.replay.runtime.ReplayService
 import java.io.File
 import java.util.concurrent.TimeUnit
+import org.bukkit.plugin.java.JavaPlugin
 
 /**
  * ServerReplay のエントリーポイント。
