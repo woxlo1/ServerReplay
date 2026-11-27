@@ -59,8 +59,18 @@ Paper 1.21.8 build 60 のスモークで、`RecordingModule` の初期化・停�
 
 未検証: 他のサーバーバージョン・実装。
 
+## サーバー別記録レイアウト（Phase 8 第二段）
+
+`com.woxloi.serverreplay.integration` に、マルチサーバー記録の基盤としてサーバー ID 検証とパス解決を追加しました。
+
+- `ServerId.parse(raw)` は英数字・`-`・`_` の 1〜64 文字だけを `ServerIdResult.Valid` として受け付け、それ以外を `Invalid` とします。
+- `ServerRecordingLayout.resolve(recordsRoot, serverId, fileName)` は `recordsRoot/<serverId>/<fileName>` を返します。ファイル名は既存の固定形式だけを許可し、最終的な解決は `ReplayPaths` へ委譲します。
+- 記録ルートが存在する場合は実パスへ正規化し、サーバー ID と同名の通常ファイルはディレクトリとして扱いません。解決先がルート外になる場合は `OutsideRoot` を返します。
+- このコアはパスを解決するだけで、ディレクトリの作成、Bukkit 側の接続、既存の記録フローの変更は行いません。現行の保存先は引き続き `records/<sessionId>.srr` です。
+- サーバー間の同期、共有ストレージ、書き出し済みファイルの一覧・検索への接続は未実装です。
+
 ## この段階で実装しないもの
 
 - Zstandard 圧縮、SQLite インデックス、チャンク分割、暗号化、改ざん検証、マイグレーション。
-- 書き出し済みファイルの一覧・再生・検索。
+- 書き出し済みファイルの一覧・再生・検索、サーバー間の同期と共有ストレージ。
 - Paper サーバー上での実動作検証。
