@@ -18,18 +18,14 @@ import java.nio.file.Path
  */
 object ServerRecordingLayout {
 
-    /** サーバー ID とファイル名から、記録ルート配下の安全なパスを解決する。 */
-    fun resolve(
+    /** サーバー ID だけから、記録ルート配下の安全なディレクトリを解決する。 */
+    fun resolveDirectory(
         recordsRoot: Path,
         serverId: String,
-        fileName: String,
-    ): ServerRecordingLayoutResult {
+    ): ServerRecordingDirectoryResult {
         val id = when (val parsed = ServerId.parse(serverId)) {
             is ServerIdResult.Valid -> parsed.id
-            ServerIdResult.Invalid -> return ServerRecordingLayoutResult.InvalidServerId
-        }
-        if (!IntegrityLimits.FILE_NAME_PATTERN.matches(fileName)) {
-            return ServerRecordingLayoutResult.InvalidFileName
+            ServerIdResult.Invalid -> return ServerRecordingDirectoryResult.InvalidServerId
         }
 
         return try {
@@ -41,14 +37,41 @@ object ServerRecordingLayout {
             }
             val directory = root.resolve(id.value).normalize()
             if (!directory.startsWith(root)) {
-                return ServerRecordingLayoutResult.OutsideRoot
+                return ServerRecordingDirectoryResult.OutsideRoot
             }
             if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS) &&
                 !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
             ) {
-                return ServerRecordingLayoutResult.OutsideRoot
+                return ServerRecordingDirectoryResult.OutsideRoot
             }
 
+            ServerRecordingDirectoryResult.Success(directory)
+        } catch (_: IOException) {
+            ServerRecordingDirectoryResult.IoError
+        } catch (_: InvalidPathException) {
+            ServerRecordingDirectoryResult.IoError
+        } catch (_: SecurityException) {
+            ServerRecordingDirectoryResult.IoError
+        }
+    }
+
+    /** サーバー ID とファイル名から、記録ルート配下の安全なパスを解決する。 */
+    fun resolve(
+        recordsRoot: Path,
+        serverId: String,
+        fileName: String,
+    ): ServerRecordingLayoutResult {
+        val directory = when (val resolved = resolveDirectory(recordsRoot, serverId)) {
+            is ServerRecordingDirectoryResult.Success -> resolved.directory
+            ServerRecordingDirectoryResult.InvalidServerId -> return ServerRecordingLayoutResult.InvalidServerId
+            ServerRecordingDirectoryResult.OutsideRoot -> return ServerRecordingLayoutResult.OutsideRoot
+            ServerRecordingDirectoryResult.IoError -> return ServerRecordingLayoutResult.IoError
+        }
+        if (!IntegrityLimits.FILE_NAME_PATTERN.matches(fileName)) {
+            return ServerRecordingLayoutResult.InvalidFileName
+        }
+
+        return try {
             when (val resolved = ReplayPaths.resolve(directory, fileName)) {
                 is ReplayPathResult.Success -> ServerRecordingLayoutResult.Success(directory, resolved.path)
                 is ReplayPathResult.Failure -> ServerRecordingLayoutResult.InvalidFileName

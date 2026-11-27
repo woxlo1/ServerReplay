@@ -125,4 +125,46 @@ class ServerRecordingLayoutTest {
         assertEquals(root.toRealPath().resolve("velocity-1"), second.directory)
         assertTrue(first.recording != second.recording)
     }
+
+    @Test
+    fun `サーバーディレクトリだけを解決できる`() {
+        Files.createDirectories(root)
+
+        val result = ServerRecordingLayout.resolveDirectory(root, "paper-1")
+
+        assertTrue(result is ServerRecordingDirectoryResult.Success)
+        assertEquals(root.toRealPath().resolve("paper-1"), result.directory)
+        assertFalse(Files.exists(result.directory))
+    }
+
+    @Test
+    fun `不正なサーバーIDはディレクトリ解決でも拒否する`() {
+        assertEquals(
+            ServerRecordingDirectoryResult.InvalidServerId,
+            ServerRecordingLayout.resolveDirectory(root, "../outside"),
+        )
+    }
+
+    @Test
+    fun `サーバーIDと同名の通常ファイルはディレクトリ解決でも拒否する`() {
+        Files.createDirectories(root)
+        Files.write(root.resolve("paper-1"), "not a directory".toByteArray(StandardCharsets.UTF_8))
+
+        assertEquals(
+            ServerRecordingDirectoryResult.OutsideRoot,
+            ServerRecordingLayout.resolveDirectory(root, "paper-1"),
+        )
+    }
+
+    @Test
+    fun `異なるサーバーのディレクトリは分離する`() {
+        Files.createDirectories(root)
+
+        val first = ServerRecordingLayout.resolveDirectory(root, "paper-1")
+        val second = ServerRecordingLayout.resolveDirectory(root, "velocity-1")
+
+        assertTrue(first is ServerRecordingDirectoryResult.Success)
+        assertTrue(second is ServerRecordingDirectoryResult.Success)
+        assertTrue(first.directory != second.directory)
+    }
 }

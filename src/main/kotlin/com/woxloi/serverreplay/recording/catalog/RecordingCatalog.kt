@@ -1,5 +1,7 @@
 package com.woxloi.serverreplay.recording.catalog
 
+import com.woxloi.serverreplay.integration.ServerRecordingDirectoryResult
+import com.woxloi.serverreplay.integration.ServerRecordingLayout
 import com.woxloi.serverreplay.recording.integrity.IntegrityLimits
 import com.woxloi.serverreplay.replay.file.ReplayPathResult
 import com.woxloi.serverreplay.replay.file.ReplayPaths
@@ -19,8 +21,29 @@ import java.util.PriorityQueue
  */
 object RecordingCatalog {
 
-    /** ファイル名の昇順で一覧を返す。上限を超えた場合は先頭部分だけを返す。 */
-    fun list(recordsDirectory: Path): RecordingCatalogResult {
+    /**
+     * ファイル名の昇順で一覧を返す。上限を超えた場合は先頭部分だけを返す。
+     *
+     * [serverId] を指定した場合は `recordsDirectory/<serverId>` だけを一覧する。
+     * 省略した場合は従来どおり `recordsDirectory` 直下を一覧する。
+     */
+    fun list(
+        recordsDirectory: Path,
+        serverId: String? = null,
+    ): RecordingCatalogResult {
+        if (serverId == null) {
+            return listResolved(recordsDirectory)
+        }
+
+        return when (val resolved = ServerRecordingLayout.resolveDirectory(recordsDirectory, serverId)) {
+            is ServerRecordingDirectoryResult.Success -> listResolved(resolved.directory)
+            ServerRecordingDirectoryResult.InvalidServerId -> RecordingCatalogResult.InvalidServerId
+            ServerRecordingDirectoryResult.OutsideRoot -> RecordingCatalogResult.PathRejected
+            ServerRecordingDirectoryResult.IoError -> RecordingCatalogResult.IoError
+        }
+    }
+
+    private fun listResolved(recordsDirectory: Path): RecordingCatalogResult {
         return try {
             val base = recordsDirectory.toAbsolutePath().normalize()
             if (!Files.isDirectory(base, LinkOption.NOFOLLOW_LINKS)) {
