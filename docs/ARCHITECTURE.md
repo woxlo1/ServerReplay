@@ -43,6 +43,7 @@ com.woxloi.serverreplay
 │   ├── integrity                # RecordingIntegrity, IntegrityLimits, IntegrityResult
 │   ├── catalog                  # RecordingCatalog, RecordingEntry, RecordingCatalogResult
 │   ├── chunk                    # RecordingChunker, ChunkManifest, ChunkLimits（Phase 8・分割と検証）
+│   ├── index                    # RecordingIndex, RecordingIndexLimits, RecordingIndexResults（Phase 8・SQLite）
 │   └── storage                  # フラッシュと永続化
 ├── replay
 │   ├── model                    # ReplayFrame, ReplayProjectedState など不変データ型

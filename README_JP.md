@@ -133,12 +133,13 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `/sr list` のサーバー ID 引数とページングを接続し、15 件の追加テスト（合計 428 件）が成功
 - `recording.chunk`：形式 v1 のイベント単位分割、固定一覧 `<base>.chunks.txt`、SHA-256 検証に加え、検証済みチャンクの再結合を追加。再結合は 7 件の追加テスト（合計 446 件）で検証。記録／再生接続は未実装
 - `recording.compression`：Zstandard 圧縮コンテナの圧縮・検証付き展開を追加。9 件の追加テスト（合計 455 件）で検証。自動圧縮・記録／再生接続・実サーバーは未検証
+- `recording.index`：未圧縮の形式 v1 `.srr` から固定名 `recordings.db` の SQLite インデックスを再構築し、イベント本文を上限付きで検索。10 件の追加テスト（合計 465 件）で検証。自動再構築・記録フロー／`/sr` コマンド／UI 接続・圧縮済みファイルのインデックス化・実サーバーは未実装／未検証
 
 詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md)、[解析／コンバット／ヒートマップ／検索設計](docs/PHASE5_ANALYTICS_SEARCH_DESIGN.md)、[Developer API](docs/API.md)、[Phase 7 Developer API 設計](docs/PHASE7_DEVELOPER_API_DESIGN.md) を参照してください。
 
 ### 未実装
 
-Zstandard 圧縮の自動化・記録フロー接続、SQLite インデックス、認証付き改ざん検証（簡易 SHA-256 マニフェストと固定一覧の検証は追加済み）、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API の拡張領域、マルチサーバー同期と共有ストレージ（サーバー ID 検証と上限付き一覧の基盤は追加済み）。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
+Zstandard 圧縮の自動化・記録フロー接続、SQLite インデックスの自動再構築・記録フロー／`/sr` コマンド／UI 接続・圧縮済み `.srr.zst` のインデックス化、認証付き改ざん検証（簡易 SHA-256 マニフェストと固定一覧の検証は追加済み）、プレイヤー / エンティティの実再生、チャット整形・チャンネル・完全な NBT・完全なインベントリ履歴・看板装飾／裏面の再生、スナップショット時点の完全な初期地形再現、デバッガーの UI 接続とタイムトラベル操作、ワールド再構築、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API の拡張領域、マルチサーバー同期と共有ストレージ（サーバー ID 検証と上限付き一覧の基盤は追加済み）。タイムラインと再生カーソルはコアとして実装済みで、ブロック再生は隔離ワールドへの配置／破壊 2 件の Paper スモークで確認した第一段にとどまります。`/sr replay` は状態表示と日本語応答に限定されます。
 
 これらは後続フェーズの計画であり、現時点では利用できません。
 
