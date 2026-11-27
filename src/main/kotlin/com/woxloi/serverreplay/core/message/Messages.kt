@@ -237,6 +237,22 @@ object Messages {
 
     fun searchOmitted(count: Int): String = withPrefix("表示を省略した一致: $count 件")
 
+    fun listUnavailable(): String = withPrefix("記録一覧を利用できません。")
+
+    fun listMissing(): String = withPrefix("記録ディレクトリが見つかりません。")
+
+    fun listFailed(): String = withPrefix("記録一覧を取得できませんでした。")
+
+    fun listEmpty(): String = withPrefix("保存済みの記録: なし")
+
+    fun listHeader(count: Int, truncated: Boolean): String =
+        withPrefix("保存済みの記録: $count 件 / 上限超過 ${if (truncated) "あり" else "なし"}")
+
+    fun listEntry(fileName: String, sizeBytes: Long, manifestPresent: Boolean): String =
+        withPrefix("$fileName / ${sizeBytes}バイト / マニフェスト: ${if (manifestPresent) "あり" else "なし"}")
+
+    fun listOmitted(count: Int): String = withPrefix("表示を省略した記録: $count 件")
+
     private fun replayStateLabel(state: ReplayState): String = when (state) {
         ReplayState.IDLE -> "未再生"
         ReplayState.PLAYING -> "再生中"

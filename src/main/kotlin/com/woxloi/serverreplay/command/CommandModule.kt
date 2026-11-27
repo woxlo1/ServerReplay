@@ -3,6 +3,7 @@ package com.woxloi.serverreplay.command
 import com.woxloi.serverreplay.command.debug.DebugSessionSource
 import com.woxloi.serverreplay.command.export.CameraSessionSource
 import com.woxloi.serverreplay.command.export.CinematicExportTarget
+import com.woxloi.serverreplay.command.list.RecordingCatalogSource
 import com.woxloi.serverreplay.command.stats.AnalyticsSessionSource
 import com.woxloi.serverreplay.core.config.ConfigManager
 import com.woxloi.serverreplay.core.message.ConsoleMessages
@@ -25,6 +26,7 @@ class CommandModule(
     private val cameraSessionSource: CameraSessionSource? = null,
     private val cinematicExportTarget: CinematicExportTarget? = null,
     private val analyticsSource: AnalyticsSessionSource? = null,
+    private val catalogSource: RecordingCatalogSource? = null,
 ) : ServerReplayModule {
 
     override val name = "command"
@@ -46,6 +48,7 @@ class CommandModule(
             cameraSessionSource,
             cinematicExportTarget,
             analyticsSource,
+            catalogSource,
         )
         registered.setExecutor(handler)
         registered.tabCompleter = handler

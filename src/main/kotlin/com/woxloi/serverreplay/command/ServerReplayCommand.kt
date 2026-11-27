@@ -6,6 +6,8 @@ import com.woxloi.serverreplay.command.export.CameraSessionSource
 import com.woxloi.serverreplay.command.export.CinematicExportTarget
 import com.woxloi.serverreplay.command.export.ExportSubcommand
 import com.woxloi.serverreplay.command.help.HelpSubcommand
+import com.woxloi.serverreplay.command.list.ListSubcommand
+import com.woxloi.serverreplay.command.list.RecordingCatalogSource
 import com.woxloi.serverreplay.command.reload.ReloadSubcommand
 import com.woxloi.serverreplay.command.replay.ReplaySubcommand
 import com.woxloi.serverreplay.command.search.SearchSubcommand
@@ -33,6 +35,7 @@ class ServerReplayCommand(
     cameraSessionSource: CameraSessionSource? = null,
     cinematicExportTarget: CinematicExportTarget? = null,
     analyticsSource: AnalyticsSessionSource? = null,
+    catalogSource: RecordingCatalogSource? = null,
 ) : CommandExecutor, TabCompleter {
 
     private val environment = CommandEnvironment(version, configManager, moduleManager, replayService)
@@ -41,6 +44,7 @@ class ServerReplayCommand(
     init {
         val reload = ReloadSubcommand(logger)
         val status = StatusSubcommand()
+        val list = ListSubcommand(catalogSource)
         val replay = ReplaySubcommand(replayService)
         val debug = DebugSubcommand(debugSource)
         val export = ExportSubcommand(cameraSessionSource, cinematicExportTarget)
@@ -48,7 +52,7 @@ class ServerReplayCommand(
         val search = SearchSubcommand(analyticsSource)
         // Help は registry の構築結果を参照するため、遅延取得で循環を解消する。
         registry = SubcommandRegistry(
-            listOf(HelpSubcommand { registry }, reload, status, replay, debug, export, stats, search),
+            listOf(HelpSubcommand { registry }, reload, status, list, replay, debug, export, stats, search),
         )
     }
 
