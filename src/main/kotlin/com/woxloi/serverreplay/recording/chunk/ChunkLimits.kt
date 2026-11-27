@@ -38,6 +38,12 @@ object ChunkLimits {
     /** 一覧ファイル名の固定形式。 */
     val MANIFEST_NAME_PATTERN = Regex("[A-Za-z0-9_-]+${Regex.escape(MANIFEST_EXTENSION)}")
 
+    /** 再結合後のファイルサイズ上限。RecordingFileReader の読み込み上限と同じ。 */
+    const val MAX_REJOINED_BYTES = 64L * 1024L * 1024L
+
+    /** 再結合後のイベント数上限。 */
+    const val MAX_REJOINED_EVENTS = 1_000_000
+
     /** 小文字の SHA-256 16 進表記。 */
     val DIGEST_PATTERN = Regex("[0-9a-f]{64}")
 }

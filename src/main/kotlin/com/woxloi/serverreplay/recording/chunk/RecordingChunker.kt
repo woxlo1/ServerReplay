@@ -2,6 +2,7 @@ package com.woxloi.serverreplay.recording.chunk
 
 import com.woxloi.serverreplay.recording.format.RecordingFileReader
 import com.woxloi.serverreplay.recording.format.RecordingFileWriter
+import com.woxloi.serverreplay.recording.format.RecordingFormatException
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -164,6 +165,121 @@ object RecordingChunker {
         }
     }
 
+    /**
+     * 検証済みのチャンクを形式 v1 の 1 ファイルへ再結合する。
+     *
+     * 出力名を省略した場合の一覧の `source` を使う。既存ファイルは上書きせず、
+     * 入力チャンクと同じ名前も出力に使わない。成功時はファイル名と件数のみを返す。
+     */
+    fun join(
+        directory: Path,
+        manifestFileName: String,
+        targetFileName: String? = null,
+    ): ChunkJoinResult {
+        if (targetFileName != null && !ChunkLimits.SOURCE_NAME_PATTERN.matches(targetFileName)) {
+            return ChunkJoinResult.InvalidTargetFileName
+        }
+        return when (val verified = verify(directory, manifestFileName)) {
+            is ChunkVerification.Verified -> joinVerified(directory, verified.manifest, targetFileName)
+            ChunkVerification.InvalidManifestFileName -> ChunkJoinResult.InvalidManifestFileName
+            ChunkVerification.ManifestMissing -> ChunkJoinResult.ManifestMissing
+            ChunkVerification.InvalidManifest -> ChunkJoinResult.InvalidManifest
+            ChunkVerification.ChunkMissing -> ChunkJoinResult.ChunkMissing
+            is ChunkVerification.SizeMismatch -> ChunkJoinResult.SizeMismatch(
+                verified.fileName,
+                verified.expected,
+                verified.actual,
+            )
+            is ChunkVerification.DigestMismatch -> ChunkJoinResult.DigestMismatch(verified.fileName)
+            ChunkVerification.IoError -> ChunkJoinResult.IoError
+        }
+    }
+
+    private fun joinVerified(
+        directory: Path,
+        manifest: ChunkManifest,
+        targetFileName: String?,
+    ): ChunkJoinResult {
+        val outputName = targetFileName ?: manifest.sourceFileName
+        if (!ChunkLimits.SOURCE_NAME_PATTERN.matches(outputName) ||
+            manifest.chunks.any { it.fileName == outputName }
+        ) {
+            return ChunkJoinResult.InvalidTargetFileName
+        }
+        if (manifest.totalEvents > ChunkLimits.MAX_REJOINED_EVENTS ||
+            manifest.chunks.sumOf { it.sizeBytes } > ChunkLimits.MAX_REJOINED_BYTES
+        ) {
+            return ChunkJoinResult.LimitExceeded
+        }
+
+        val base = realDirectory(directory) ?: return ChunkJoinResult.IoError
+        val target = resolveFixed(base, outputName, ChunkLimits.SOURCE_NAME_PATTERN)
+            ?: return ChunkJoinResult.IoError
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+            return ChunkJoinResult.TargetExists
+        }
+        val temporary = try {
+            Files.createTempFile(base, ".rejoin-", ".tmp")
+        } catch (_: IOException) {
+            return ChunkJoinResult.IoError
+        } catch (_: SecurityException) {
+            return ChunkJoinResult.IoError
+        }
+
+        var previousLastSequence: Long? = null
+        return try {
+            Files.newOutputStream(temporary).use { output ->
+                RecordingFileWriter(output, manifest.sessionId, manifest.createdAtNanos).use { writer ->
+                    for (entry in manifest.chunks) {
+                        val chunk = resolveFixed(base, entry.fileName, ChunkLimits.CHUNK_NAME_PATTERN)
+                            ?: return ChunkJoinResult.ChunkMetadataMismatch(entry.fileName)
+                        val recording = try {
+                            Files.newInputStream(chunk).use { RecordingFileReader.read(it) }
+                        } catch (_: RecordingFormatException) {
+                            return ChunkJoinResult.InvalidChunkFormat(entry.fileName)
+                        } catch (_: IOException) {
+                            return ChunkJoinResult.IoError
+                        } catch (_: SecurityException) {
+                            return ChunkJoinResult.IoError
+                        }
+                        val events = recording.events
+                        if (recording.sessionId != manifest.sessionId ||
+                            recording.createdAtNanos != manifest.createdAtNanos ||
+                            events.size != entry.eventCount ||
+                            events.firstOrNull()?.sequence != entry.firstSequence ||
+                            events.lastOrNull()?.sequence != entry.lastSequence
+                        ) {
+                            return ChunkJoinResult.ChunkMetadataMismatch(entry.fileName)
+                        }
+                        for (index in 1 until events.size) {
+                            if (events[index - 1].sequence >= events[index].sequence) {
+                                return ChunkJoinResult.ChunkMetadataMismatch(entry.fileName)
+                            }
+                        }
+                        val previous = previousLastSequence
+                        if (previous != null && events.first().sequence <= previous) {
+                            return ChunkJoinResult.ChunkMetadataMismatch(entry.fileName)
+                        }
+                        previousLastSequence = events.last().sequence
+                        events.forEach(writer::write)
+                    }
+                }
+            }
+            val size = Files.size(temporary)
+            if (size > ChunkLimits.MAX_REJOINED_BYTES) {
+                return ChunkJoinResult.LimitExceeded
+            }
+            moveNewAtomically(temporary, target)
+            ChunkJoinResult.Success(outputName, manifest.totalEvents, size)
+        } catch (_: IOException) {
+            ChunkJoinResult.IoError
+        } catch (_: SecurityException) {
+            ChunkJoinResult.IoError
+        } finally {
+            runCatching { Files.deleteIfExists(temporary) }
+        }
+    }
+
     private fun realDirectory(directory: Path): Path? = try {
         val base = directory.toAbsolutePath().normalize()
         if (!Files.isDirectory(base, LinkOption.NOFOLLOW_LINKS)) null else base.toRealPath()
@@ -196,6 +312,15 @@ object RecordingChunker {
             Files.move(source, target, REPLACE_EXISTING, ATOMIC_MOVE)
         } catch (_: AtomicMoveNotSupportedException) {
             Files.move(source, target, REPLACE_EXISTING)
+        }
+    }
+
+    /** 既存ファイルを置き換えずに公開する。競合が発生した場合は例外を呼び出し側へ渡す。 */
+    private fun moveNewAtomically(source: Path, target: Path) {
+        try {
+            Files.move(source, target, ATOMIC_MOVE)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source, target)
         }
     }
 
@@ -310,8 +435,7 @@ object RecordingChunker {
             val eventCount = fields[4].toIntOrNull() ?: return null
             val size = fields[5].toLongOrNull() ?: return null
             val digest = fields[6]
-            if (parsedIndex != index || !ChunkLimits.CHUNK_NAME_PATTERN.matches(fileName)) return null
-            if (!fileName.startsWith("$base.chunk-")) return null
+            if (parsedIndex != index || fileName != "$base.chunk-%04d.srr".format(index)) return null
             if (first > last || eventCount <= 0 || eventCount > ChunkLimits.MAX_EVENTS_PER_CHUNK) return null
             if (size <= 0 || size > ChunkLimits.MAX_CHUNK_BYTES) return null
             if (!ChunkLimits.DIGEST_PATTERN.matches(digest)) return null
