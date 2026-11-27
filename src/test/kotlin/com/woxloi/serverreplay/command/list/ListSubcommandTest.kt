@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 import org.bukkit.command.CommandSender
 import sun.misc.Unsafe
 
-/** `/sr list` の権限、一覧表示、失敗分類、引数検証を確認する。 */
+/** `/sr list` の権限、引数検証、サーバー絞り込み、ページング、失敗分類を確認する。 */
 class ListSubcommandTest {
 
     @Test
@@ -79,67 +79,168 @@ class ListSubcommandTest {
             environment(),
         )
 
-        assertEquals(Messages.listHeader(2, false), messages[0])
+        assertEquals(Messages.listHeader(2, false, null, 1), messages[0])
         assertEquals(Messages.listEntry("alpha.srr", 3L, true), messages[1])
         assertEquals(Messages.listEntry("zeta.srr", 12L, false), messages[2])
         assertEquals(3, messages.size)
     }
 
     @Test
-    fun `上限超過と省略件数を表示する`() {
-        val entries = (0 until 25).map { index -> entry("f%02d.srr".format(index), 1L) }
+    fun `サーバーIDを境界へ渡し表示にも反映する`() {
+        val source = FakeSource(success(entry("alpha.srr")))
+        val messages = mutableListOf<String>()
+
+        ListSubcommand(source).execute(
+            sender(messages, setOf(Permissions.STATUS)),
+            "sr",
+            arrayOf("paper-1"),
+            environment(),
+        )
+
+        assertEquals(listOf<String?>("paper-1"), source.receivedServerIds)
+        assertEquals(Messages.listHeader(1, false, "paper-1", 1), messages[0])
+        assertEquals(Messages.listEntry("alpha.srr", 1L, false), messages[1])
+    }
+
+    @Test
+    fun `ページ番号は一覧の指定範囲だけを表示する`() {
+        val entries = (1..25).map { index -> entry("f%02d.srr".format(index), 1L) }
         val messages = mutableListOf<String>()
 
         ListSubcommand(FakeSource(success(*entries.toTypedArray(), truncated = true))).execute(
             sender(messages, setOf(Permissions.STATUS)),
             "sr",
-            emptyArray(),
+            arrayOf("paper-1", "2"),
             environment(),
         )
 
-        assertEquals(Messages.listHeader(25, true), messages.first())
-        assertEquals(20, messages.count { it.contains(".srr / 1バイト") })
-        assertTrue(messages.contains(Messages.listOmitted(5)))
+        assertEquals(Messages.listHeader(5, true, "paper-1", 2), messages.first())
+        assertEquals(5, messages.count { it.contains(".srr / 1バイト") })
+        assertTrue(messages.contains(Messages.listEntry("f21.srr", 1L, false)))
+        assertTrue(messages.contains(Messages.listEntry("f25.srr", 1L, false)))
+        assertTrue(messages.none { it.contains("f20.srr") })
     }
 
     @Test
-    fun `ディレクトリ欠落と読み取り失敗を分類する`() {
-        val missingMessages = mutableListOf<String>()
-        ListSubcommand(FakeSource(RecordingCatalogResult.DirectoryMissing)).execute(
-            sender(missingMessages, setOf(Permissions.STATUS)),
-            "sr",
-            emptyArray(),
-            environment(),
-        )
-        assertEquals(listOf(Messages.listMissing()), missingMessages)
+    fun `数値のサーバーIDはページを明示して指定する`() {
+        val source = FakeSource(success(entry("alpha.srr")))
+        val messages = mutableListOf<String>()
 
-        val failedMessages = mutableListOf<String>()
-        ListSubcommand(FakeSource(RecordingCatalogResult.IoError)).execute(
-            sender(failedMessages, setOf(Permissions.STATUS)),
+        ListSubcommand(source).execute(
+            sender(messages, setOf(Permissions.STATUS)),
             "sr",
-            emptyArray(),
+            arrayOf("3", "1"),
             environment(),
         )
-        assertEquals(listOf(Messages.listFailed()), failedMessages)
-        assertTrue(failedMessages.none { it.contains("Secret filesystem detail") })
+
+        assertEquals(listOf<String?>("3"), source.receivedServerIds)
+        assertEquals(Messages.listHeader(1, false, "3", 1), messages[0])
     }
 
     @Test
-    fun `引数がある場合は一覧を取得せず使用法を返す`() {
-        for (args in listOf(arrayOf("extra"), arrayOf("a", "b"))) {
+    fun `範囲外のページは空ページを返す`() {
+        val messages = mutableListOf<String>()
+        val entries = (1..25).map { index -> entry("f%02d.srr".format(index)) }
+
+        ListSubcommand(FakeSource(success(*entries.toTypedArray()))).execute(
+            sender(messages, setOf(Permissions.STATUS)),
+            "sr",
+            arrayOf("3"),
+            environment(),
+        )
+
+        assertEquals(listOf(Messages.listEmptyPage(3)), messages)
+    }
+
+    @Test
+    fun `最大ページ番号を受け付ける`() {
+        val entries = (1..25).map { index -> entry("f%02d.srr".format(index)) }
+        val source = FakeSource(success(*entries.toTypedArray()))
+        val messages = mutableListOf<String>()
+
+        ListSubcommand(source).execute(
+            sender(messages, setOf(Permissions.STATUS)),
+            "sr",
+            arrayOf("paper-1", "52"),
+            environment(),
+        )
+
+        assertEquals(1, source.calls)
+        assertEquals(listOf(Messages.listEmptyPage(52, "paper-1")), messages)
+    }
+
+    @Test
+    fun `不正なページ番号は一覧を取得せずに拒否する`() {
+        for (page in listOf("0", "53", "001", "abc", "-1", " 1", "1x", "")) {
             val source = FakeSource(success(entry("server.srr")))
             val messages = mutableListOf<String>()
 
             ListSubcommand(source).execute(
                 sender(messages, setOf(Permissions.STATUS)),
                 "sr",
-                args,
+                arrayOf("paper-1", page),
                 environment(),
             )
 
-            assertEquals(0, source.calls, "引数: ${args.joinToString()}")
-            assertTrue(messages.contains(Messages.helpHeader()))
-            assertTrue(messages.contains(Messages.helpFooter()))
+            assertEquals(0, source.calls, "ページ: $page")
+            assertEquals(listOf(Messages.listInvalidArgument("ページ番号")), messages, "ページ: $page")
+        }
+    }
+
+    @Test
+    fun `不正なサーバーIDは一覧を取得せずに拒否する`() {
+        for (serverId in listOf("", "../outside", "a/b", "a.b", "サーバー", "bad§id", "bad\u0001id")) {
+            val source = FakeSource(success(entry("server.srr")))
+            val messages = mutableListOf<String>()
+
+            ListSubcommand(source).execute(
+                sender(messages, setOf(Permissions.STATUS)),
+                "sr",
+                arrayOf(serverId),
+                environment(),
+            )
+
+            assertEquals(0, source.calls, "サーバー ID: $serverId")
+            assertEquals(listOf(Messages.listInvalidServerId()), messages, "サーバー ID: $serverId")
+        }
+    }
+
+    @Test
+    fun `引数が多すぎる場合は使用法を返す`() {
+        val source = FakeSource(success(entry("server.srr")))
+        val messages = mutableListOf<String>()
+
+        ListSubcommand(source).execute(
+            sender(messages, setOf(Permissions.STATUS)),
+            "sr",
+            arrayOf("paper-1", "1", "extra"),
+            environment(),
+        )
+
+        assertEquals(0, source.calls)
+        assertTrue(messages.contains(Messages.helpHeader()))
+        assertTrue(messages.contains(Messages.helpFooter()))
+        assertTrue(messages.contains(Messages.helpLine("sr", "list [server-id] [page]")))
+    }
+
+    @Test
+    fun `コアの失敗理由を日本語メッセージへ分類する`() {
+        val cases = listOf(
+            RecordingCatalogResult.DirectoryMissing to Messages.listMissing(),
+            RecordingCatalogResult.InvalidServerId to Messages.listInvalidServerId(),
+            RecordingCatalogResult.PathRejected to Messages.listPathRejected(),
+            RecordingCatalogResult.IoError to Messages.listFailed(),
+        )
+        for ((result, expected) in cases) {
+            val messages = mutableListOf<String>()
+            ListSubcommand(FakeSource(result)).execute(
+                sender(messages, setOf(Permissions.STATUS)),
+                "sr",
+                arrayOf("paper-1"),
+                environment(),
+            )
+            assertEquals(listOf(expected), messages)
+            assertTrue(messages.none { it.contains("Secret filesystem detail") })
         }
     }
 
@@ -191,9 +292,11 @@ class ListSubcommandTest {
     private class FakeSource(private val result: RecordingCatalogResult) : RecordingCatalogSource {
         var calls = 0
             private set
+        val receivedServerIds = mutableListOf<String?>()
 
-        override fun list(): RecordingCatalogResult {
+        override fun list(serverId: String?): RecordingCatalogResult {
             calls++
+            receivedServerIds += serverId
             return result
         }
     }

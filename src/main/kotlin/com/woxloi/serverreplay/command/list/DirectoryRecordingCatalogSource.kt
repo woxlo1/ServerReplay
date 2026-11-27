@@ -7,5 +7,5 @@ import java.nio.file.Path
 /** プラグインが管理する記録ディレクトリを一覧する境界。 */
 class DirectoryRecordingCatalogSource(private val recordsDirectory: Path) : RecordingCatalogSource {
 
-    override fun list(): RecordingCatalogResult = RecordingCatalog.list(recordsDirectory)
+    override fun list(serverId: String?): RecordingCatalogResult = RecordingCatalog.list(recordsDirectory, serverId)
 }
