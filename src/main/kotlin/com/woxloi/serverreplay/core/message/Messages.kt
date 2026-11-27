@@ -247,15 +247,25 @@ object Messages {
 
     fun listPathRejected(): String = withPrefix("記録ディレクトリを指定できません。")
 
-    fun listEmpty(): String = withPrefix("保存済みの記録: なし")
+    fun listInvalidArgument(reason: String): String = withPrefix("一覧の引数が不正です: $reason")
 
-    fun listHeader(count: Int, truncated: Boolean): String =
-        withPrefix("保存済みの記録: $count 件 / 上限超過 ${if (truncated) "あり" else "なし"}")
+    fun listEmpty(serverId: String? = null): String =
+        withPrefix("保存済みの記録: なし${listServerScope(serverId)}")
+
+    fun listEmptyPage(page: Int, serverId: String? = null): String =
+        withPrefix("指定したページの記録: なし / ページ $page${listServerScope(serverId)}")
+
+    fun listHeader(count: Int, truncated: Boolean, serverId: String?, page: Int): String =
+        withPrefix(
+            "保存済みの記録: $count 件 / ページ $page / 上限超過 ${if (truncated) "あり" else "なし"}" +
+           listServerScope(serverId),
+        )
 
     fun listEntry(fileName: String, sizeBytes: Long, manifestPresent: Boolean): String =
         withPrefix("$fileName / ${sizeBytes}バイト / マニフェスト: ${if (manifestPresent) "あり" else "なし"}")
 
-    fun listOmitted(count: Int): String = withPrefix("表示を省略した記録: $count 件")
+    private fun listServerScope(serverId: String?): String =
+        if (serverId == null) "" else " / サーバー $serverId"
 
     private fun replayStateLabel(state: ReplayState): String = when (state) {
         ReplayState.IDLE -> "未再生"
