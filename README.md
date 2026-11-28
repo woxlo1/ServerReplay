@@ -62,7 +62,7 @@ Phase 2 で追加されたもの（サーバー不要テスト済み、Paper ス
 - `ReplayModule`：設定に応じたモジュール初期化と停止時のタスク解除
 - `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
 - `/sr debug <file> <millis> [type] [world] [sequence]`：権限チェック付きの記録ファイル検査（保存済みファイルを明示指定）
-- 全 242 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
+- 当時全 242 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
 
 Phase 3 のデバッガー（サーバー不要テスト済み、`/sr debug` 接続済み、UI 未接続）:
 
@@ -100,6 +100,14 @@ Phase 7 の Developer API（コアと `ApiModule` 接続済み、サーバー不
 - `ApiModule`：初期化時に一度だけ公開し、停止時に同一インスタンスだけを解除（二重インストールは失敗）
 - 追加 23 件のサーバー不要テストで合計 374 件が成功
 - 詳細は [Developer API](docs/API.md) と [Phase 7 設計](docs/PHASE7_DEVELOPER_API_DESIGN.md) を参照
+
+## 全パイプライン統合検証（サーバー不要）
+
+- 固定 `.srr` fixture から記録境界、保存、読み込み、タイムライン、状態投影、実 planner、`ReplayService`、fake 適用 port までを 4 件のテストで接続検証
+- 全バイト SHA-256、5 フレームへの分割、ブロック／コンテナ／看板／プレイヤー／エンティティ／チャットの適用、自然終了時の reset / exit / delete、破損ファイルの失敗閉じ、不正入力の記録境界拒否を確認
+- `.\gradlew.bat clean build --console=plain --no-daemon` が `BUILD SUCCESSFUL`、`verifyJarContents` 成功、XML 71 ファイル / 479 tests / 0 failures / 0 errors / 0 skipped
+- 実 Paper、Bukkit mock、他プラグイン実呼び出し、ブラウザ、E2E、フル統合スイート、in-game コマンド、実サーバー CI、サポートティアは未検証
+- 詳細は [全パイプライン統合検証設計](docs/FULL_PIPELINE_INTEGRATION_DESIGN.md) を参照
 
 ## 必要環境
 
@@ -186,6 +194,7 @@ Linux / macOS では `./gradlew build`、`./gradlew test` を使用してくだ�
 - [Developer API（コアとプラグイン接続、サーバー不要検証）](docs/API.md)
 - [Phase 7 Developer API 設計](docs/PHASE7_DEVELOPER_API_DESIGN.md)
 - [ロードマップ](docs/ROADMAP.md)
+- [全パイプライン統合検証設計](docs/FULL_PIPELINE_INTEGRATION_DESIGN.md)
 - [参考資料](docs/REFERENCES.md)
 - [日本語版 README](README_JP.md)
 

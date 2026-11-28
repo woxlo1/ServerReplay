@@ -86,7 +86,7 @@ Paper スモークは別段階とし、ここではサーバー不要テスト�
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' compileKotlin compileTestKotlin --console=plain --no-daemon`
   → `BUILD SUCCESSFUL in 52s`（高さ境界ガード追加前の確認）。
 - `& 'C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii\gradlew.bat' test --rerun-tasks --console=plain --no-daemon`
-  → 最終実行は `BUILD SUCCESSFUL in 1m`、`TESTS=242 FAILURES=0 ERRORS=0 SKIPPED=0 XML_FILES=39`。
+  → 当時の最終実行は `BUILD SUCCESSFUL in 1m`、`TESTS=242 FAILURES=0 ERRORS=0 SKIPPED=0 XML_FILES=39`。
 - 追加したサーバー不要テストは 14 件（記録 3、再生プランナー 7、投影 2、service 2）。
   初回実行では不正な `ReplaySignState` を `assertFailsWith` の外で構築していたため 2 件が失敗し、
   構築時拒否の検証へ修正して再実行した。高さ境界ガード追加後も全件成功した。
