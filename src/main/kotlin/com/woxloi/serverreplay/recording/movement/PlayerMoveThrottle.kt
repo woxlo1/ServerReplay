@@ -3,7 +3,9 @@ package com.woxloi.serverreplay.recording.movement
 import java.util.LinkedHashMap
 
 /**
- * `PlayerMoveEvent` を記録前に間引く server-free なゲート。
+ * UUID ごとの移動サンプルを記録前に間引く server-free なゲート。
+ *
+ * プレイヤー移動と Paper のエンティティ移動で同じ UUID 単位の判定を共用する。
  *
  * 直前の採用 tick だけを UUID ごとに保持し、経過が [intervalTicks] 未満のサンプルを拒否する。
  * 拒否されたサンプルは採用時刻を進めないため、高頻度のイベントで間引きが無限に延期されることはない。

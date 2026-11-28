@@ -17,6 +17,8 @@ object ConfigParser {
     private const val MOVEMENT_INTERVAL_TICKS_KEY = "recording.movement-interval-ticks"
     private const val TERRAIN_RECORDING_ENABLED_KEY = "recording.terrain-enabled"
     private const val TERRAIN_RADIUS_KEY = "recording.terrain-radius"
+    private const val ENTITY_MOVEMENT_ENABLED_KEY = "recording.entity-movement-enabled"
+    private const val ENTITY_MOVEMENT_INTERVAL_TICKS_KEY = "recording.entity-movement-interval-ticks"
     private const val REPLAY_ENABLED_KEY = "replay.enabled"
     private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
     private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
@@ -34,6 +36,9 @@ object ConfigParser {
     private const val DEFAULT_TERRAIN_RECORDING_ENABLED = true
     private const val MOVEMENT_INTERVAL_MIN = 1
     private const val MOVEMENT_INTERVAL_MAX = 20
+    private const val DEFAULT_ENTITY_MOVEMENT_ENABLED = false
+    private const val DEFAULT_ENTITY_MOVEMENT_INTERVAL_TICKS = 10
+    private const val ENTITY_MOVEMENT_INTERVAL_MAX = 20
     private const val DEFAULT_REPLAY_ENABLED = false
     private const val DEFAULT_REPLAY_TICK_INTERVAL_TICKS = 1
     private const val DEFAULT_REPLAY_MAX_FILE_SIZE_MIB = 64
@@ -105,6 +110,24 @@ object ConfigParser {
                 "${ServerReplayConfig.TERRAIN_RADIUS_MAX} の整数で指定してください。",
         )
 
+        val entityMovementEnabled = booleanValue(
+            values,
+            ENTITY_MOVEMENT_ENABLED_KEY,
+            DEFAULT_ENTITY_MOVEMENT_ENABLED,
+        ) ?: return ConfigLoadResult.Failure(
+            "$ENTITY_MOVEMENT_ENABLED_KEY は true または false で指定してください。",
+        )
+
+        val entityMovementIntervalTicks = intInRangeValue(
+            values,
+            ENTITY_MOVEMENT_INTERVAL_TICKS_KEY,
+            DEFAULT_ENTITY_MOVEMENT_INTERVAL_TICKS,
+            MOVEMENT_INTERVAL_MIN,
+            ENTITY_MOVEMENT_INTERVAL_MAX,
+        ) ?: return ConfigLoadResult.Failure(
+            "$ENTITY_MOVEMENT_INTERVAL_TICKS_KEY は $MOVEMENT_INTERVAL_MIN 〜 $ENTITY_MOVEMENT_INTERVAL_MAX の整数で指定してください。",
+        )
+
         val replayEnabled = booleanValue(values, REPLAY_ENABLED_KEY, DEFAULT_REPLAY_ENABLED)
             ?: return ConfigLoadResult.Failure("$REPLAY_ENABLED_KEY は true または false で指定してください。")
 
@@ -156,6 +179,8 @@ object ConfigParser {
                 movementIntervalTicks = movementIntervalTicks,
                 terrainRecordingEnabled = terrainRecordingEnabled,
                 terrainRadius = terrainRadius,
+                entityMovementEnabled = entityMovementEnabled,
+                entityMovementIntervalTicks = entityMovementIntervalTicks,
                 replayEnabled = replayEnabled,
                 replayTickIntervalTicks = replayTickInterval,
                 replayDefaultFile = replayDefaultFile,

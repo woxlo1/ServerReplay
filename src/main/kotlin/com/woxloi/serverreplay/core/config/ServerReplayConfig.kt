@@ -45,6 +45,12 @@ data class ServerReplayConfig(
 
     /** 初期地形パッチの半径。取得範囲は 2 * radius 平方で、1 以上 4 以下。 */
     val terrainRadius: Int = TERRAIN_RADIUS_DEFAULT,
+
+    /** `EntityMoveEvent` からエンティティ移動を記録するか。既定は false。 */
+    val entityMovementEnabled: Boolean = false,
+
+    /** エンティティ移動サンプルの記録間隔（tick）。1 以上 20 以下。 */
+    val entityMovementIntervalTicks: Int = 10,
 ) {
     companion object {
         const val TERRAIN_RADIUS_MIN = 1
