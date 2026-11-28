@@ -78,11 +78,13 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 制御文字、上限超過は拒否する。詳細は
 [チャット記録・再生設計](PHASE2_CHAT_PLAYBACK_DESIGN.md) を参照してください。
 
-### `PLAYER_MOVE` イベント（v1 互換・サーバー不要コア）
+### `PLAYER_MOVE` イベント（v1 互換）
 
 `EventRecorder.playerMove` が 1 時点のプレイヤー姿勢を平坦なフィールドとして記録する。
-`RecordingFormat.VERSION` は `1` のままである。呼び出し側の間引きを前提とし、
-Bukkit の `PlayerMoveEvent` はこのコアへ渡さない。
+`RecordingFormat.VERSION` は `1` のままである。`RecordingListener` が opt-in の
+`PlayerMoveEvent` を間引きして値へ変換してから渡し、Bukkit オブジェクトはコアへ渡さない。
+`recording.movement-enabled`（既定 false）と `recording.movement-interval-ticks`
+（既定 5、1〜20）で有効性と間隔を設定する。
 
 | 項目 | 内容 |
 |---|---|
@@ -298,7 +300,7 @@ NBT ではなく公開 API の `Sign.getLine` から得られる 4 行として�
 
 ## 記録対象（計画）
 
-プレイヤー移動・回転は `PLAYER_MOVE` の 1 時点サンプルと時刻補間のみ実装済み（アニメーション、Bukkit 接続は未実装）、エンティティの移動・AI 状態・生成・削除、
+プレイヤー移動・回転は `PLAYER_MOVE` の 1 時点サンプル、時刻補間、opt-in の `PlayerMoveEvent` 間引き接続まで実装済み（実サーバー発火とアニメーションは未検証／未実装）、エンティティの移動・AI 状態・生成・削除、
 ブロックの設置・破壊・状態変化、インベントリ、戦闘、発射物、乗り物、チャット、音、パーティクル、
 ワールド時刻、天候、経験値など。
 
