@@ -41,6 +41,8 @@ class ConfigManager(private val plugin: JavaPlugin) {
         private const val MOVEMENT_INTERVAL_TICKS_KEY = "recording.movement-interval-ticks"
         private const val TERRAIN_RECORDING_ENABLED_KEY = "recording.terrain-enabled"
         private const val TERRAIN_RADIUS_KEY = "recording.terrain-radius"
+        private const val ENTITY_MOVEMENT_ENABLED_KEY = "recording.entity-movement-enabled"
+        private const val ENTITY_MOVEMENT_INTERVAL_TICKS_KEY = "recording.entity-movement-interval-ticks"
         private const val REPLAY_ENABLED_KEY = "replay.enabled"
         private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
         private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
@@ -59,6 +61,8 @@ class ConfigManager(private val plugin: JavaPlugin) {
             MOVEMENT_INTERVAL_TICKS_KEY to config.get(MOVEMENT_INTERVAL_TICKS_KEY),
             TERRAIN_RECORDING_ENABLED_KEY to config.get(TERRAIN_RECORDING_ENABLED_KEY),
             TERRAIN_RADIUS_KEY to config.get(TERRAIN_RADIUS_KEY),
+            ENTITY_MOVEMENT_ENABLED_KEY to config.get(ENTITY_MOVEMENT_ENABLED_KEY),
+            ENTITY_MOVEMENT_INTERVAL_TICKS_KEY to config.get(ENTITY_MOVEMENT_INTERVAL_TICKS_KEY),
             REPLAY_ENABLED_KEY to config.get(REPLAY_ENABLED_KEY),
             REPLAY_TICK_INTERVAL_KEY to config.get(REPLAY_TICK_INTERVAL_KEY),
             REPLAY_DEFAULT_FILE_KEY to config.get(REPLAY_DEFAULT_FILE_KEY),

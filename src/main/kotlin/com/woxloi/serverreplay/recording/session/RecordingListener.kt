@@ -6,7 +6,9 @@ import com.woxloi.serverreplay.recording.movement.PlayerMoveThrottle
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
 import com.woxloi.serverreplay.core.message.ConsoleMessages
+import io.papermc.paper.event.entity.EntityMoveEvent
 import org.bukkit.block.Container
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -32,7 +34,8 @@ private const val NANOS_PER_MOVEMENT_TICK = 50_000_000L
  * バッファや将来の保存処理へは渡さない。ブロック、コンテナ、参加・退出は main スレッドで動作する。
  * チャットは非同期イベントのため、値だけを main スレッドへ渡してから記録する。
  * コンテナはクリック／ドラッグの既定操作後に内容を読むため、次の tick へ移送する。
- * プレイヤー移動は有効時だけ単調時計で間引きし、位置と回転を数値へ変換してから記録する。
+ * プレイヤー移動とエンティティ移動は有効時だけ単調時計で間引きし、位置と回転を数値へ変換してから記録する。
+ * エンティティ移動は Paper の `EntityMoveEvent` にのみ接続し、プレイヤーは重複を避けるため対象外とする。
  */
 class RecordingListener(
     private val recorder: EventRecorder,
@@ -40,9 +43,12 @@ class RecordingListener(
     private val chatRecordingEnabled: Boolean,
     private val movementRecordingEnabled: Boolean,
     private val movementIntervalTicks: Int,
+    private val entityMovementEnabled: Boolean,
+    private val entityMovementIntervalTicks: Int,
 ) : Listener {
 
     private val movementThrottle = PlayerMoveThrottle(movementIntervalTicks)
+    private val entityMoveThrottle = PlayerMoveThrottle(entityMovementIntervalTicks)
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onPlayerJoin(event: PlayerJoinEvent) {
@@ -114,6 +120,36 @@ class RecordingListener(
             logMovementRejection(e)
         } catch (e: RuntimeException) {
             logMovementRejection(e)
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onEntityMove(event: EntityMoveEvent) {
+        if (!entityMovementEnabled) return
+        if (event.entity is Player) return
+
+        val entity = event.entity
+        try {
+            // ライブな Bukkit オブジェクトはここで文字列・数値へ変換し、記録側へ渡さない。
+            val uuid = entity.uniqueId.toString()
+            val tick = Math.floorDiv(System.nanoTime(), NANOS_PER_MOVEMENT_TICK)
+            if (!entityMoveThrottle.shouldRecord(uuid, tick)) return
+
+            val location = event.to
+            recorder.entityMove(
+                entity.world.name,
+                uuid,
+                entity.type.name,
+                location.x,
+                location.y,
+                location.z,
+                location.yaw,
+                location.pitch,
+            )
+        } catch (e: IllegalArgumentException) {
+            logEntityMovementRejection(e)
+        } catch (e: RuntimeException) {
+            logEntityMovementRejection(e)
         }
     }
 
@@ -217,6 +253,14 @@ class RecordingListener(
         plugin.logger.warning(
             ConsoleMessages.movementRecordingRejected(
                 error.message ?: ConsoleMessages.movementRecordingRejectedReason(),
+            ),
+        )
+    }
+
+    private fun logEntityMovementRejection(error: Throwable) {
+        plugin.logger.warning(
+            ConsoleMessages.entityMovementRecordingRejected(
+                error.message ?: ConsoleMessages.entityMovementRecordingRejectedReason(),
             ),
         )
     }
