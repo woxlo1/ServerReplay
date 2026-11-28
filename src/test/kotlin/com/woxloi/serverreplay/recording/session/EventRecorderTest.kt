@@ -150,6 +150,60 @@ class EventRecorderTest {
     }
 
     @Test
+    fun `移動サンプルを正規化して記録する`() {
+        val session = startedSession(RecordingBuffer(8))
+        val recorder = EventRecorder(session)
+
+        recorder.playerMove(
+            "Alice", "world", "00000000-0000-4000-8000-000000000001",
+            1.5, 64.0, -2.25, 190.0f, -30.0f,
+        )
+
+        val event = session.drain(10).single()
+        assertEquals(EventRecorder.TYPE_PLAYER_MOVE, event.type)
+        assertEquals("world", event.world)
+        assertEquals("Alice", event.fields["player"])
+        assertEquals("00000000-0000-4000-8000-000000000001", event.fields["uuid"])
+        assertEquals("1.5", event.fields["x"])
+        assertEquals("64.0", event.fields["y"])
+        assertEquals("-2.25", event.fields["z"])
+        assertEquals("-170.0", event.fields["yaw"])
+        assertEquals("-30.0", event.fields["pitch"])
+        assertEquals(42L, event.timestampNanos)
+    }
+
+    @Test
+    fun `不正な移動サンプルは記録しない`() {
+        val session = startedSession(RecordingBuffer(16))
+        val recorder = EventRecorder(session)
+        val uuid = "00000000-0000-4000-8000-000000000001"
+
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerMove("Alice", "world", "not-a-uuid", 0.0, 64.0, 0.0, 0.0f, 0.0f)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerMove("Alice", "world", uuid, Double.NaN, 64.0, 0.0, 0.0f, 0.0f)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerMove("Alice", "world", uuid, 0.0, 320.0, 0.0, 0.0f, 0.0f)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerMove("Alice", "world", uuid, 0.0, 64.0, 0.0, 0.0f, 91.0f)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            recorder.playerMove("  ", "world", uuid, 0.0, 64.0, 0.0, 0.0f, 0.0f)
+        }
+        recorder.playerMove("Alice", "world", uuid, 0.0, 64.0, 0.0, 0.0f, 0.0f)
+
+        val events = session.drain(10)
+        assertEquals(listOf(0L), events.map { it.sequence })
+        assertEquals(EventRecorder.TYPE_PLAYER_MOVE, events.single().type)
+        assertTrue(events.single().fields.keys.all {
+            it in setOf("player", "uuid", "x", "y", "z", "yaw", "pitch")
+        })
+    }
+
+    @Test
     fun `破棄されても連番は進む`() {
         val session = startedSession(RecordingBuffer(1))
         val recorder = EventRecorder(session)

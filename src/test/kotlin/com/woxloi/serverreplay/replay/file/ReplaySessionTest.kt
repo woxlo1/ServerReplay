@@ -2,8 +2,10 @@ package com.woxloi.serverreplay.replay.file
 
 import com.woxloi.serverreplay.replay.model.ReplayFrame
 import com.woxloi.serverreplay.replay.model.ReplayState
+import com.woxloi.serverreplay.recording.session.EventRecorder
 import com.woxloi.serverreplay.recording.session.RecordingEvent
 import com.woxloi.serverreplay.recording.session.RecordingSnapshot
+import com.woxloi.serverreplay.recording.snapshot.PlayerSnapshot
 import com.woxloi.serverreplay.recording.snapshot.SnapshotRecorder
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -140,6 +142,51 @@ class ReplaySessionTest {
 
         assertEquals(1, frame.events.size)
         assertFailsWith<IllegalArgumentException> { ReplayFrame(-1L, emptyList(), null) }
+    }
+
+    @Test
+    fun `指定時刻の投影状態は補間したプレイヤー姿勢を含む`() {
+        val uuid = "00000000-0000-4000-8000-000000000001"
+        val snapshot = RecordingSnapshot(
+            10L,
+            "world",
+            100L,
+            false,
+            false,
+            listOf(PlayerSnapshot(uuid, "Alice", 0.0, 64.0, 0.0, 0.0f, 0.0f)),
+        )
+        val move = { sequence: Long, timestamp: Long, x: Double ->
+            RecordingEvent(
+                sequence = sequence,
+                timestampNanos = timestamp,
+                type = EventRecorder.TYPE_PLAYER_MOVE,
+                world = "world",
+                fields = mapOf(
+                    "player" to "Alice",
+                    "uuid" to uuid,
+                    "x" to x.toString(),
+                    "y" to "64.0",
+                    "z" to "0.0",
+                    "yaw" to "0.0",
+                    "pitch" to "0.0",
+                ),
+            )
+        }
+        val session = ReplaySession(
+            ReplayTimeline(
+                "session",
+                0L,
+                listOf(snapshotEvent(0, 10L, snapshot), move(1, 20L, 0.0), move(2, 40L, 10.0)),
+            ),
+        )
+
+        assertEquals(2, session.movementIndex.sampleCount)
+        val atStart = session.stateAt(0L)!!.playerPoses[uuid]!!
+        assertEquals(0.0, atStart.x, 0.000001)
+
+        val atMiddle = session.stateAt(20L)!!.playerPoses[uuid]!!
+        assertEquals(5.0, atMiddle.x, 0.000001)
+        assertEquals("Alice", atMiddle.name)
     }
 
     private fun timeline(): ReplayTimeline {
