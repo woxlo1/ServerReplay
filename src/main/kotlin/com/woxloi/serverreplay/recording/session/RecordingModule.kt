@@ -53,6 +53,8 @@ class RecordingModule(
             EventRecorder(session),
             plugin,
             config.chatRecordingEnabled,
+            config.movementRecordingEnabled,
+            config.movementIntervalTicks,
         )
         plugin.server.pluginManager.registerEvents(newListener, plugin)
 
@@ -72,6 +74,12 @@ class RecordingModule(
         logger.info(ConsoleMessages.recordingStarted(config.recordingBufferCapacity))
         logger.info(ConsoleMessages.snapshotCaptureStarted(config.snapshotIntervalTicks))
         logger.info(ConsoleMessages.chatRecordingConfigured(config.chatRecordingEnabled))
+        logger.info(
+            ConsoleMessages.movementRecordingConfigured(
+                config.movementRecordingEnabled,
+                config.movementIntervalTicks,
+            ),
+        )
 
         if (config.storageEnabled) {
             startStorage(session)

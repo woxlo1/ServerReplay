@@ -22,6 +22,8 @@ class ConfigManagerValuesTest {
               enabled: true
               buffer-capacity: 8192
               snapshot-interval-ticks: 20
+              movement-enabled: true
+              movement-interval-ticks: 7
               storage-enabled: true
             replay:
               enabled: true
@@ -34,6 +36,8 @@ class ConfigManagerValuesTest {
         )
 
         val values = ConfigManager.valuesFrom(yaml)
+        assertEquals(true, values["recording.movement-enabled"])
+        assertEquals(7, values["recording.movement-interval-ticks"])
         assertEquals(true, values["recording.storage-enabled"])
         assertEquals(true, values["replay.enabled"])
         assertEquals(4, values["replay.tick-interval-ticks"])
@@ -43,6 +47,8 @@ class ConfigManagerValuesTest {
 
         val result = ConfigParser.parse(values)
         assertTrue(result is ConfigLoadResult.Success)
+        assertEquals(true, result.config.movementRecordingEnabled)
+        assertEquals(7, result.config.movementIntervalTicks)
         assertEquals(true, result.config.storageEnabled)
         assertEquals(true, result.config.replayEnabled)
         assertEquals(4, result.config.replayTickIntervalTicks)

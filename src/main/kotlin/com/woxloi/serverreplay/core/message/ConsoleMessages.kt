@@ -43,6 +43,13 @@ object ConsoleMessages {
 
     fun chatRecordingRejectedReason(): String = "チャット本文が不正です。"
 
+    fun movementRecordingConfigured(enabled: Boolean, intervalTicks: Int): String =
+        "プレイヤー移動の記録: ${if (enabled) "有効" else "無効"} / 間隔: $intervalTicks tick。"
+
+    fun movementRecordingRejected(reason: String): String = "プレイヤー移動の記録を拒否しました: $reason"
+
+    fun movementRecordingRejectedReason(): String = "移動サンプルが不正です。"
+
     fun containerRecordingRejected(reason: String): String = "コンテナの記録を拒否しました: $reason"
 
     fun containerRecordingRejectedReason(): String = "コンテナの内容が不正です。"

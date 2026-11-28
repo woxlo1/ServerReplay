@@ -40,6 +40,8 @@ class ConfigParserTest {
         assertEquals(false, result.config.recordingEnabled)
         assertEquals(8192, result.config.recordingBufferCapacity)
         assertEquals(false, result.config.storageEnabled)
+        assertEquals(false, result.config.movementRecordingEnabled)
+        assertEquals(5, result.config.movementIntervalTicks)
     }
 
     @Test
@@ -108,6 +110,31 @@ class ConfigParserTest {
         assertTrue(invalid is ConfigLoadResult.Failure)
         assertTrue(invalid.reason.contains("recording.chat-enabled"))
         assertTrue(invalid.reason.contains("true または false"))
+    }
+
+    @Test
+    fun `プレイヤー移動記録は既定で無効で範囲内の間隔だけを受け付ける`() {
+        val enabled = ConfigParser.parse(
+            mapOf(
+                "recording.movement-enabled" to true,
+                "recording.movement-interval-ticks" to 10,
+            )
+        )
+        assertTrue(enabled is ConfigLoadResult.Success)
+        assertEquals(true, enabled.config.movementRecordingEnabled)
+        assertEquals(10, enabled.config.movementIntervalTicks)
+
+        val invalidFlag = ConfigParser.parse(mapOf("recording.movement-enabled" to "yes"))
+        assertTrue(invalidFlag is ConfigLoadResult.Failure)
+        assertTrue(invalidFlag.reason.contains("recording.movement-enabled"))
+        assertTrue(invalidFlag.reason.contains("true または false"))
+
+        listOf(0, 21, "5").forEach { value ->
+            val interval = ConfigParser.parse(mapOf("recording.movement-interval-ticks" to value))
+            assertTrue(interval is ConfigLoadResult.Failure, "拒否されませんでした: $value")
+            assertTrue(interval.reason.contains("recording.movement-interval-ticks"))
+            assertTrue(interval.reason.contains("1 〜 20"))
+        }
     }
 
     @Test

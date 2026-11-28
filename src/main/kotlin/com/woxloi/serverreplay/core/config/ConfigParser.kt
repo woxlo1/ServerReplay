@@ -13,6 +13,8 @@ object ConfigParser {
     private const val SNAPSHOT_INTERVAL_KEY = "recording.snapshot-interval-ticks"
     private const val STORAGE_ENABLED_KEY = "recording.storage-enabled"
     private const val CHAT_RECORDING_ENABLED_KEY = "recording.chat-enabled"
+    private const val MOVEMENT_RECORDING_ENABLED_KEY = "recording.movement-enabled"
+    private const val MOVEMENT_INTERVAL_TICKS_KEY = "recording.movement-interval-ticks"
     private const val REPLAY_ENABLED_KEY = "replay.enabled"
     private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
     private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
@@ -25,6 +27,10 @@ object ConfigParser {
     private const val DEFAULT_SNAPSHOT_INTERVAL_TICKS = 100
     private const val DEFAULT_STORAGE_ENABLED = false
     private const val DEFAULT_CHAT_RECORDING_ENABLED = false
+    private const val DEFAULT_MOVEMENT_RECORDING_ENABLED = false
+    private const val DEFAULT_MOVEMENT_INTERVAL_TICKS = 5
+    private const val MOVEMENT_INTERVAL_MIN = 1
+    private const val MOVEMENT_INTERVAL_MAX = 20
     private const val DEFAULT_REPLAY_ENABLED = false
     private const val DEFAULT_REPLAY_TICK_INTERVAL_TICKS = 1
     private const val DEFAULT_REPLAY_MAX_FILE_SIZE_MIB = 64
@@ -57,6 +63,24 @@ object ConfigParser {
             DEFAULT_CHAT_RECORDING_ENABLED,
         ) ?: return ConfigLoadResult.Failure(
             "$CHAT_RECORDING_ENABLED_KEY は true または false で指定してください。",
+        )
+
+        val movementRecordingEnabled = booleanValue(
+            values,
+            MOVEMENT_RECORDING_ENABLED_KEY,
+            DEFAULT_MOVEMENT_RECORDING_ENABLED,
+        ) ?: return ConfigLoadResult.Failure(
+            "$MOVEMENT_RECORDING_ENABLED_KEY は true または false で指定してください。",
+        )
+
+        val movementIntervalTicks = intInRangeValue(
+            values,
+            MOVEMENT_INTERVAL_TICKS_KEY,
+            DEFAULT_MOVEMENT_INTERVAL_TICKS,
+            MOVEMENT_INTERVAL_MIN,
+            MOVEMENT_INTERVAL_MAX,
+        ) ?: return ConfigLoadResult.Failure(
+            "$MOVEMENT_INTERVAL_TICKS_KEY は $MOVEMENT_INTERVAL_MIN 〜 $MOVEMENT_INTERVAL_MAX の整数で指定してください。",
         )
 
         val replayEnabled = booleanValue(values, REPLAY_ENABLED_KEY, DEFAULT_REPLAY_ENABLED)
@@ -106,6 +130,8 @@ object ConfigParser {
                 snapshotIntervalTicks = snapshotInterval,
                 storageEnabled = storageEnabled,
                 chatRecordingEnabled = chatRecordingEnabled,
+                movementRecordingEnabled = movementRecordingEnabled,
+                movementIntervalTicks = movementIntervalTicks,
                 replayEnabled = replayEnabled,
                 replayTickIntervalTicks = replayTickInterval,
                 replayDefaultFile = replayDefaultFile,

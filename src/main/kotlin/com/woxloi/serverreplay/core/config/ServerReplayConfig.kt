@@ -33,6 +33,12 @@ data class ServerReplayConfig(
 
     /** チャット本文を記録するか。プライバシー保護のため既定は false。 */
     val chatRecordingEnabled: Boolean = false,
+
+    /** `PlayerMoveEvent` から移動サンプルを記録するか。既定は false。 */
+    val movementRecordingEnabled: Boolean = false,
+
+    /** 移動サンプルの記録間隔（tick）。1 以上 20 以下。 */
+    val movementIntervalTicks: Int = 5,
 )
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */
