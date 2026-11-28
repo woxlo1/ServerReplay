@@ -86,7 +86,7 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `ReplayService` / `ReplayScheduler`：非同期読み込み、メインスレッドでの完了反映、再生更新タスク、一時停止・再開・停止・シーク、ブロック適用と清扫
 - `ReplayModule`：設定に応じた初期化と、停止時・再読み込み時のタスク解除
 - `/sr replay <status|start|pause|stop|seek>`：権限チェック付きの再生操作
-- 全 242 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認し、Paper 1.21.8 + Multiverse-Core 5.8.2 でブロック配置／破壊の実適用を確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
+- 当時全 242 件のテストが成功。Paper 1.21.8 build 60 で op ボットによる `/sr replay` の状態操作とワールド非改変をスモーク確認し、Paper 1.21.8 + Multiverse-Core 5.8.2 でブロック配置／破壊の実適用を確認（PR #11 / #13 / #15 / #18、引数なしコマンド修正、PR #26 の初期 status 修正を含む）
 
 ### Phase 3 のデバッガー（サーバー不要テスト済み、`/sr debug` 接続済み、UI 未接続）
 
@@ -134,9 +134,17 @@ Phase 2 で実装済みのもの（サーバー不要テスト済み、Paper ス
 - `recording.chunk`：形式 v1 のイベント単位分割、固定一覧 `<base>.chunks.txt`、SHA-256 検証に加え、検証済みチャンクの再結合を追加。再結合は 7 件の追加テスト（合計 446 件）で検証。記録／再生接続は未実装
 - `recording.compression`：Zstandard 圧縮コンテナの圧縮・検証付き展開を追加。9 件の追加テスト（合計 455 件）で検証。自動圧縮・記録／再生接続・実サーバーは未検証
 - `recording.index`：未圧縮の形式 v1 `.srr` から固定名 `recordings.db` の SQLite インデックスを再構築し、イベント本文を上限付きで検索。10 件の追加テスト（合計 465 件）で検証。自動再構築・記録フロー／`/sr` コマンド／UI 接続・圧縮済みファイルのインデックス化・実サーバーは未実装／未検証
-- `recording.share`：共有ディレクトリ経由で固定名 `shared-recordings.txt` の一覧を作成し、厳密 UTF-8・SHA-256・上限を検証してから上書きせずに取り込み。10 件の追加テスト（合計 475 件）で検証。ネットワーク転送／認証／暗号化／自動同期／記録フロー／コマンド／UI 接続・実サーバーは未実装／未検証
+- `recording.share`：共有ディレクトリ経由で固定名 `shared-recordings.txt` の一覧を作成し、厳密 UTF-8・SHA-256・上限を検証してから上書きせずに取り込み。10 件の追加テスト（当時合計 475 件）で検証。ネットワーク転送／認証／暗号化／自動同期／記録フロー／コマンド／UI 接続・実サーバーは未実装／未検証
 
-詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md)、[解析／コンバット／ヒートマップ／検索設計](docs/PHASE5_ANALYTICS_SEARCH_DESIGN.md)、[Developer API](docs/API.md)、[Phase 7 Developer API 設計](docs/PHASE7_DEVELOPER_API_DESIGN.md) を参照してください。
+### 全パイプライン統合検証（サーバー不要）
+
+- 固定 `.srr` fixture から `EventRecorder` / `SnapshotRecorder`、`RecordingSession` / `RecordingBuffer`、`RecordingStorage`、`ReplayFileLoader`、`ReplaySession` / `ReplayTimeline`、`ReplayStateProjector`、実 planner、`ReplayService`、fake 適用 port までを 4 件のテストで接続検証
+- ファイル全体の SHA-256、5 フレームへの分割、ブロック／コンテナ／コンテナ操作／看板／プレイヤー／エンティティ／チャットの適用、自然終了時の `reset` / `exit` / `delete`、破損ファイルの失敗閉じ、不正入力の記録境界拒否を確認
+- 全体ビルドは `BUILD SUCCESSFUL`、`verifyJarContents` 成功、XML 71 ファイル / 479 tests / 0 failures / 0 errors / 0 skipped
+- 実 Paper、Bukkit mock、他プラグイン実呼び出し、ブラウザ、E2E、フル統合スイート、in-game コマンド、実サーバー CI、サポートティアは未検証
+- 詳細は [全パイプライン統合検証設計](docs/FULL_PIPELINE_INTEGRATION_DESIGN.md) を参照
+
+詳細は [基本再生設計](docs/PHASE2_DESIGN.md)、[スナップショット索引設計](docs/PHASE2_SNAPSHOT_INDEX.md)、[再生セッション設計](docs/PHASE2_SESSION_DESIGN.md)、[状態投影設計](docs/PHASE2_PROJECTION_DESIGN.md)、[ブロック再生設計](docs/PHASE2_BLOCK_PLAYBACK_DESIGN.md)、[ブロック再生スモークエビデンス](docs/PHASE2_BLOCK_PLAYBACK_EVIDENCE.md)、[プレイヤー姿勢再生設計](docs/PHASE2_PLAYER_PLAYBACK_DESIGN.md)、[エンティティ姿勢再生設計](docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md)、[初期地形再生設計](docs/PHASE2_INITIAL_TERRAIN_DESIGN.md)、[チャット記録・再生設計](docs/PHASE2_CHAT_PLAYBACK_DESIGN.md)、[コンテナ記録・再生設計](docs/PHASE2_CONTAINER_PLAYBACK_DESIGN.md)、[コンテナ操作イベント設計](docs/PHASE2_CONTAINER_EVENT_DESIGN.md)、[看板テキスト記録・再生設計](docs/PHASE2_SIGN_PLAYBACK_DESIGN.md)、[デバッガーコア設計](docs/PHASE3_DEBUGGER_CORE_DESIGN.md)、[カメラ／シネマティック／エクスポート設計](docs/PHASE6_CAMERA_EXPORT_DESIGN.md)、[解析／コンバット／ヒートマップ／検索設計](docs/PHASE5_ANALYTICS_SEARCH_DESIGN.md)、[Developer API](docs/API.md)、[Phase 7 Developer API 設計](docs/PHASE7_DEVELOPER_API_DESIGN.md)、[全パイプライン統合検証設計](docs/FULL_PIPELINE_INTEGRATION_DESIGN.md) を参照してください。
 
 ### 未実装
 

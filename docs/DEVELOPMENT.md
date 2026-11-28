@@ -53,7 +53,7 @@ Get-Content plugin.yml
 
 ## テスト
 
-テストは JUnit 5 と kotlin-test を使用します。サーバーを起動せずに実行できる単体テストのみです。
+テストは JUnit 5 と kotlin-test を使用します。サーバーを起動せずに実行できる単体テストと、実コンポーネントを接続するサーバー不要の統合テストです。
 
 ```powershell
 .\gradlew.bat test
@@ -84,11 +84,26 @@ Get-Content plugin.yml
 
 | コマンド | 結果 |
 |---|---|
-| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、64 件のテストがすべて `PASSED`、警告なし |
+| `.\gradlew.bat clean build --console=plain --no-daemon` | 当時 `BUILD SUCCESSFUL`、64 件のテストがすべて `PASSED`、警告なし |
 | JAR 内 `plugin.yml` の確認 | `version: 0.1.0-SNAPSHOT`、`main: com.woxloi.serverreplay.ServerReplay`、`api-version: '1.21.8'` を確認 |
 | JAR 内 `config.yml` の確認 | `general.debug: false`、`recording` セクション、日本語コメントを確認 |
 | 成果物サイズ | `build/libs/ServerReplay-0.1.0-SNAPSHOT.jar` = 1,845,904 バイト（Kotlin runtime 同梱） |
 | JAR 内容確認 | `verifyJarContents` が `kotlin/jvm/internal/Intrinsics.class` の存在を確認 |
+
+## 全パイプライン統合検証（2026-11-28）
+
+同じ ASCII ジャンクションから、OneDrive 配下の古い `build` ディレクトリを削除した後に次を実行しました。
+
+| コマンド | 結果 |
+|---|---|
+| `.\gradlew.bat clean test --tests 'com.woxloi.serverreplay.integration.*' --console=plain --no-daemon` | `BUILD SUCCESSFUL`。`FullPipelineIntegrationTest` 4 件すべて `PASSED` |
+| `.\gradlew.bat clean build --console=plain --no-daemon` | `BUILD SUCCESSFUL`、`verifyJarContents` 成功 |
+| XML 集計 | `XML_FILES=71 TESTS=479 FAILURES=0 ERRORS=0 SKIPPED=0` |
+| `git diff --check` | exit 0、出力なし |
+
+これはサーバー不要コンポーネントの接続検証です。実 Paper、Bukkit mock、他プラグイン実呼び出し、
+ブラウザ、E2E、フル統合スイート、in-game コマンド、実サーバー CI、サポートティアは検証していません。
+詳細は [全パイプライン統合検証設計](FULL_PIPELINE_INTEGRATION_DESIGN.md) を参照してください。
 
 記録ファイル形式 v1 のライター・リーダーは `com.woxloi.serverreplay.recording.format` にあります。
 読み込みは 64 MiB を上限とし、破損・不正形式・未対応バージョンは日本語の
