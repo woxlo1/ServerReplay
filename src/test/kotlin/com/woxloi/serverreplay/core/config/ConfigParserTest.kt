@@ -44,6 +44,8 @@ class ConfigParserTest {
         assertEquals(5, result.config.movementIntervalTicks)
         assertEquals(true, result.config.terrainRecordingEnabled)
         assertEquals(4, result.config.terrainRadius)
+        assertEquals(false, result.config.entityMovementEnabled)
+        assertEquals(10, result.config.entityMovementIntervalTicks)
     }
 
     @Test
@@ -161,6 +163,31 @@ class ConfigParserTest {
             assertTrue(radius is ConfigLoadResult.Failure, "拒否されませんでした: $value")
             assertTrue(radius.reason.contains("recording.terrain-radius"))
             assertTrue(radius.reason.contains("1 〜 4"))
+        }
+    }
+
+    @Test
+    fun `エンティティ移動記録は既定で無効で範囲内の間隔だけを受け付ける`() {
+        val enabled = ConfigParser.parse(
+            mapOf(
+                "recording.entity-movement-enabled" to true,
+                "recording.entity-movement-interval-ticks" to 15,
+            )
+        )
+        assertTrue(enabled is ConfigLoadResult.Success)
+        assertEquals(true, enabled.config.entityMovementEnabled)
+        assertEquals(15, enabled.config.entityMovementIntervalTicks)
+
+        val invalidFlag = ConfigParser.parse(mapOf("recording.entity-movement-enabled" to "yes"))
+        assertTrue(invalidFlag is ConfigLoadResult.Failure)
+        assertTrue(invalidFlag.reason.contains("recording.entity-movement-enabled"))
+        assertTrue(invalidFlag.reason.contains("true または false"))
+
+        listOf(0, 21, "10").forEach { value ->
+            val interval = ConfigParser.parse(mapOf("recording.entity-movement-interval-ticks" to value))
+            assertTrue(interval is ConfigLoadResult.Failure, "拒否されませんでした: $value")
+            assertTrue(interval.reason.contains("recording.entity-movement-interval-ticks"))
+            assertTrue(interval.reason.contains("1 〜 20"))
         }
     }
 
