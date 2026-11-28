@@ -1,10 +1,12 @@
-# Phase 2 エンティティ姿勢再生設計（第一段）
+# Phase 2 エンティティ姿勢再生設計
 
 ## 目的
 
 プレイヤー姿勢再生の次段として、スナップショット時点に存在したプレイヤー以外の
-エンティティ姿勢を記録し、リプレイ専用ワールドへ適用する第一段の契約を定義する。
-ここでは連続的な移動イベント、AI、NBT、生成・削除イベント、アニメーションは扱わない。
+エンティティ姿勢を記録し、リプレイ専用ワールドへ適用する契約を定義する。
+第一段はスナップショット由来の静止姿勢のみを扱い、連続的な移動イベント、AI、NBT、
+生成・削除イベント、アニメーションは含めない。連続移動の記録・補間と opt-in の
+Paper `EntityMoveEvent` 接続は第二段として別途追加した。
 
 ## 基本方針
 
@@ -71,21 +73,61 @@
   `World.spawnEntity(Location, EntityType)` で生成する。
 - 各操作は `RuntimeException` と `LinkageError` を捕捉し、成功通知を偽らない。
 
+## 第二段: 連続エンティティ移動
+
+`ENTITY_MOVE` は v1 互換の平坦フィールドとして記録する。`RecordingFormat.VERSION` は変更しない。
+
+| キー | 値 |
+|---|---|
+| `type` | `ENTITY_MOVE` |
+| `world` | 移動時のワールド名。null 可 |
+| `fields.uuid` | `UUID.toString()` と一致する小文字の正規 UUID |
+| `fields.type` | `EntityType.name` と一致する大文字英数字・アンダースコア（最大 64 文字） |
+| `fields.x` / `y` / `z` | 有限の座標。x / z は ±30,000,000、y は -64..319 |
+| `fields.yaw` | 有限値を -180.0 以上 180.0 未満へ正規化した値 |
+| `fields.pitch` | 有限値。-90..90 |
+
+記録側の契約は次のとおりである。
+
+- `EventRecorder.entityMove` が UUID、種別、有限値、座標、回転を境界で検証し、
+  不正値をセッションへ渡さない。
+- `RecordingListener.onEntityMove` は Paper の `EntityMoveEvent` を `MONITOR` 優先度で受け取り、
+  `recording.entity-movement-enabled: true` のときだけ記録する。
+- `EntityMoveEvent` は `LivingEntity` のみを対象とし、プレイヤーは `PlayerMoveEvent` 側で記録するため
+  `Player` を除外して重複を避ける。
+- Bukkit のライブオブジェクトはリスナー内で UUID・文字列・数値へ変換し、記録コアへ渡さない。
+- 既存の UUID 単位の `PlayerMoveThrottle` をエンティティ UUID にも共用し、間隔未満・同一 tick・
+  後退時刻を拒否する。追跡 UUID は既定 256 件（最大 1024 件）で最古から破棄する。
+- 拒否は日本語コンソール警告へ落とし、セッション全体を失敗させない。
+- `recording.entity-movement-interval-ticks` は既定 10 で、1〜20 の整数だけを受け付ける。
+
+再生側の契約は次のとおりである。
+
+- `ReplayEntityMovementIndex` が `ENTITY_MOVE` だけを抽出し、不正サンプルを個別に除外する。
+- 保持数は個体ごと 1024 件、全体 8192 件とし、古いサンプルから破棄する。
+- 補間は直前と直後のサンプルだけを使い、座標・pitch を線形補間し、yaw を最短角補間する。
+- 補間対象はスナップショット由来の `entityPoses` に存在する UUID だけとする。
+  生成・削除イベントを記録しないため、存在しない UUID を追加しない。
+- スナップショットより古いサンプルと別ワールドのサンプルは使わない。
+- `ReplaySession.stateAt` が補間済みエンティティ姿勢を投影状態へ反映する。
+
 ## 対象外
 
-- 連続的なエンティティ移動の記録・補間、AI、NBT、生成・削除イベント、乗り物、
-  発射物、アニメーション。
-- 記録に無いプレイヤーのアバター生成。
-- 初期地形の再構築。
-- Paper 実サーバー、Bukkit mock、E2E、フル統合スイート、in-game コマンドによる検証。
-- 一般提供、サポートティア、バージョン互換性の主張。
+- エンティティの AI、NBT、生成・削除イベント、乗り物、発射物、アニメーション。
+- 記録に無いエンティティやプレイヤーのアバター生成。
+- 初期地形の完全な再構築。
+- 実サーバー上での `EntityMoveEvent` 発火、Bukkit mock、補間姿勢の実ワールド適用、ブラウザ、
+  E2E、フル統合スイート、in-game コマンド、実サーバー CI、サポートティア、一般提供。
 
 ## 検証
 
 Paper スモークは別段階とし、ここではサーバー不要テストのみを実行する。
 
-- `gradlew.bat test --rerun-tasks --console=plain --no-daemon`:
-  `BUILD SUCCESSFUL`、`TESTS=198 FAILURES=0 ERRORS=0 SKIPPED=0`
-- `gradlew.bat build --console=plain --no-daemon`: `BUILD SUCCESSFUL`（`verifyJarContents` を含む）
-- `git diff --check`: 出力なし
-- Paper 実サーバー、Bukkit mock、E2E、フル統合スイート、in-game コマンドは未実施。
+- コアの専用実行: `./gradlew.bat test --tests 'com.woxloi.serverreplay.recording.session.EventRecorderTest' --tests 'com.woxloi.serverreplay.replay.playback.ReplayEntityMovementIndexTest' --tests 'com.woxloi.serverreplay.replay.file.ReplaySessionTest' --console=plain --no-daemon`（ASCII junction 経由）
+  - `BUILD SUCCESSFUL`、25 tests / 0 failed
+- 第二段落の専用実行: 上記に `ConfigParserTest` / `ConfigManagerValuesTest` / `PlayerMoveThrottleTest` を加えた同じ形式のコマンド
+  - `BUILD SUCCESSFUL`、49 tests / 0 failed（XML 集計: 6 ファイル / 49 tests / 0 failures / 0 errors / 0 skipped）
+- `./gradlew.bat clean build --console=plain --no-daemon`: `BUILD SUCCESSFUL`、`verifyJarContents` 成功
+  - XML 集計: 74 ファイル / 504 tests / 0 failures / 0 errors / 0 skipped
+- `git diff --check`: exit 0、出力なし
+- 実サーバー上での `EntityMoveEvent` 発火、Bukkit mock、補間姿勢の実ワールド適用、ブラウザ、E2E、フル統合スイート、in-game コマンド、実サーバー CI、サポートティアは未実施。
