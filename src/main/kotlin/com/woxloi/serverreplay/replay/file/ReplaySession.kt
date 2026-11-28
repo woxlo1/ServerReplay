@@ -3,6 +3,7 @@ package com.woxloi.serverreplay.replay.file
 import com.woxloi.serverreplay.replay.model.ReplayFrame
 import com.woxloi.serverreplay.replay.model.ReplayProjectedState
 import com.woxloi.serverreplay.replay.model.ReplayState
+import com.woxloi.serverreplay.replay.playback.ReplayPlayerMovementIndex
 import com.woxloi.serverreplay.replay.playback.ReplayStateProjector
 import com.woxloi.serverreplay.recording.session.RecordingEvent
 import com.woxloi.serverreplay.recording.session.RecordingSnapshot
@@ -20,6 +21,9 @@ class ReplaySession(val timeline: ReplayTimeline) {
 
     /** 時刻指定のスナップショット検索に使う索引。 */
     val snapshotIndex: ReplaySnapshotIndex = ReplaySnapshotIndex.from(timeline)
+
+    /** プレイヤー移動サンプルの時刻索引。 */
+    val movementIndex: ReplayPlayerMovementIndex = ReplayPlayerMovementIndex.from(timeline)
 
     /** 現在の再生状態。 */
     val state: ReplayState
@@ -53,7 +57,16 @@ class ReplaySession(val timeline: ReplayTimeline) {
             event.timestampNanos >= snapshot.timestampNanos &&
                 timeline.relativeNanos(event) <= elapsedNanos
         }
-        return ReplayStateProjector.project(snapshot, events)
+        val projected = ReplayStateProjector.project(snapshot, events)
+        val minimumElapsedNanos = Math.subtractExact(snapshot.timestampNanos, timeline.startNanos)
+        val poses = movementIndex.posesAt(
+            elapsedNanos = elapsedNanos,
+            minimumElapsedNanos = minimumElapsedNanos,
+            world = snapshot.world,
+            playerNames = projected.playerNames,
+            fallback = projected.playerPoses,
+        )
+        return projected.copy(playerPoses = poses)
     }
 
     /** 再生を開始する。終了済みの場合は明示的なリセットまたはシークを要求する。 */
