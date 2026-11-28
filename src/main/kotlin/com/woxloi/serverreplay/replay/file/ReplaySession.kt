@@ -3,6 +3,7 @@ package com.woxloi.serverreplay.replay.file
 import com.woxloi.serverreplay.replay.model.ReplayFrame
 import com.woxloi.serverreplay.replay.model.ReplayProjectedState
 import com.woxloi.serverreplay.replay.model.ReplayState
+import com.woxloi.serverreplay.replay.playback.ReplayEntityMovementIndex
 import com.woxloi.serverreplay.replay.playback.ReplayPlayerMovementIndex
 import com.woxloi.serverreplay.replay.playback.ReplayStateProjector
 import com.woxloi.serverreplay.recording.session.RecordingEvent
@@ -24,6 +25,9 @@ class ReplaySession(val timeline: ReplayTimeline) {
 
     /** プレイヤー移動サンプルの時刻索引。 */
     val movementIndex: ReplayPlayerMovementIndex = ReplayPlayerMovementIndex.from(timeline)
+
+    /** エンティティ移動サンプルの時刻索引。 */
+    val entityMovementIndex: ReplayEntityMovementIndex = ReplayEntityMovementIndex.from(timeline)
 
     /** 現在の再生状態。 */
     val state: ReplayState
@@ -66,7 +70,13 @@ class ReplaySession(val timeline: ReplayTimeline) {
             playerNames = projected.playerNames,
             fallback = projected.playerPoses,
         )
-        return projected.copy(playerPoses = poses)
+        val entityPoses = entityMovementIndex.posesAt(
+            elapsedNanos = elapsedNanos,
+            minimumElapsedNanos = minimumElapsedNanos,
+            world = snapshot.world,
+            fallback = projected.entityPoses,
+        )
+        return projected.copy(playerPoses = poses, entityPoses = entityPoses)
     }
 
     /** 再生を開始する。終了済みの場合は明示的なリセットまたはシークを要求する。 */
