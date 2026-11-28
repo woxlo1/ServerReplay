@@ -40,8 +40,9 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 エンティティが 0 体のスナップショットでは `entity_count` も含めこれらのキーを
 書き出しません。`RecordingSnapshot.fromFields` はキーが無い旧 v1 レコードを
 `entities = emptyList()` として読み込みます。件数、重複 UUID、種別、数値が不正な
-場合は `IllegalArgumentException` で拒否します。NBT、AI、連続的な移動イベントは
-記録しません。詳細は [エンティティ姿勢再生設計](PHASE2_ENTITY_PLAYBACK_DESIGN.md) を参照してください。
+場合は `IllegalArgumentException` で拒否します。NBT と AI は記録しません。
+連続的な移動は `ENTITY_MOVE` として別途追加しました。
+詳細は [エンティティ姿勢再生設計](PHASE2_ENTITY_PLAYBACK_DESIGN.md) を参照してください。
 
 ### `SNAPSHOT` の初期地形拡張（v1 互換）
 
@@ -102,6 +103,31 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 旧レコードに `PLAYER_MOVE` が無くても読み込みは変わらない。再生側は不正サンプルだけを
 索引から除外し、直前と直後のサンプルで座標・pitch を線形補間し、yaw を最短角補間する。
 詳細は [プレイヤー連続移動設計](PHASE2_PLAYER_MOVEMENT_DESIGN.md) を参照してください。
+
+### `ENTITY_MOVE` イベント（v1 互換・opt-in）
+
+`EventRecorder.entityMove` が 1 時点のエンティティ姿勢を平坦なフィールドとして記録する。
+`RecordingFormat.VERSION` は `1` のままである。`RecordingListener` が opt-in の
+Paper `EntityMoveEvent` を間引きして値へ変換してから渡し、Bukkit オブジェクトはコアへ渡さない。
+`LivingEntity` のみが対象で、プレイヤーは `PlayerMoveEvent` 側で記録するため重複しない。
+`recording.entity-movement-enabled`（既定 false）と
+`recording.entity-movement-interval-ticks`（既定 10、1〜20）で有効性と間隔を設定する。
+
+| 項目 | 内容 |
+|---|---|
+| `type` | `ENTITY_MOVE` |
+| `world` | 移動時のワールド名。null 可 |
+| `fields.uuid` | `UUID.toString()` と一致する小文字の正規 UUID |
+| `fields.type` | `EntityType.name` と一致する大文字英数字・アンダースコア（最大 64 文字） |
+| `fields.x` / `y` / `z` | 有限の座標。x / z は ±30,000,000、y は -64..319 |
+| `fields.yaw` | 有限値を -180.0 以上 180.0 未満へ正規化した値 |
+| `fields.pitch` | 有限値。-90..90 |
+
+記録境界で UUID、種別、有限値、座標と回転の範囲を検証し、不正値はセッションへ渡さない。
+旧レコードに `ENTITY_MOVE` が無くても読み込みは変わらない。再生側は不正サンプルだけを
+索引から除外し、直前と直後のサンプルで座標・pitch を線形補間し、yaw を最短角補間する。
+生成・削除イベントを扱わないため、スナップショットに存在しない UUID は追加しない。
+詳細は [エンティティ姿勢再生設計](PHASE2_ENTITY_PLAYBACK_DESIGN.md) を参照してください。
 
 ### `SNAPSHOT` のコンテナ要約（v1 互換）
 
