@@ -1,8 +1,9 @@
 package com.woxloi.serverreplay.replay.playback
 
+import com.woxloi.serverreplay.core.message.ConsoleMessages
+import com.woxloi.serverreplay.recording.movement.PlayerMovementLimits
 import com.woxloi.serverreplay.replay.model.ReplayPlayerPose
 import com.woxloi.serverreplay.replay.model.ReplayProjectedState
-import com.woxloi.serverreplay.core.message.ConsoleMessages
 import java.util.UUID
 
 /** プレイヤー姿勢の再生計画結果。 */
@@ -23,11 +24,11 @@ sealed class ReplayPlayerPlaybackPlanResult {
 object ReplayPlayerPlaybackPlanner {
 
     const val MAX_POSES_PER_FRAME = 64
-    const val MAX_COORDINATE = 30_000_000.0
-    const val MIN_Y = -64.0
-    const val MAX_Y = 319.0
-    const val MIN_PITCH = -90.0f
-    const val MAX_PITCH = 90.0f
+    const val MAX_COORDINATE = PlayerMovementLimits.MAX_COORDINATE
+    const val MIN_Y = PlayerMovementLimits.MIN_Y
+    const val MAX_Y = PlayerMovementLimits.MAX_Y
+    const val MIN_PITCH = PlayerMovementLimits.MIN_PITCH
+    const val MAX_PITCH = PlayerMovementLimits.MAX_PITCH
 
     /** [participants] は `UUID.toString()` の集合を想定する。 */
     fun plan(

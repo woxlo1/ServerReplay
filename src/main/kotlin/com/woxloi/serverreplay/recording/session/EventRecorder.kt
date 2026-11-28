@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.recording.session
 
+import com.woxloi.serverreplay.recording.movement.PlayerMovementLimits
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
 
@@ -10,7 +11,8 @@ import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
  * これにより、記録内容をサーバーなしで検証できる。
  *
  * 現在の対象は参加・退出・ブロック破壊・ブロック設置、opt-in のチャット本文、
- * コンテナ操作後のスロット要約である。プレイヤー移動は高頻度のため未対象。
+ * コンテナ操作後のスロット要約、検証済みのプレイヤー移動サンプルである。
+ * 移動は呼び出し側で間引きしてから渡し、1 件ごとに上限と有限値を検証する。
  */
 class EventRecorder(private val session: RecordingSession) {
 
@@ -27,6 +29,51 @@ class EventRecorder(private val session: RecordingSession) {
             type = TYPE_PLAYER_QUIT,
             world = world,
             fields = mapOf(FIELD_PLAYER to playerName),
+        )
+    }
+
+    /**
+     * 1 時点のプレイヤー姿勢を記録する。
+     *
+     * 呼び出し側の間引きを前提とし、ここでは UUID の正規形、有限値、座標と回転の範囲を検証する。
+     * 不正な値はセッションへ渡さず、理由付きで拒否する。
+     */
+    fun playerMove(
+        playerName: String,
+        world: String?,
+        uuid: String,
+        x: Double,
+        y: Double,
+        z: Double,
+        yaw: Float,
+        pitch: Float,
+    ) {
+        require(isSafeText(playerName, MAX_NAME_LENGTH)) {
+            "移動プレイヤー名が不正です: $playerName"
+        }
+        require(world == null || isSafeText(world, MAX_WORLD_LENGTH)) {
+            "移動のワールド名が不正です: $world"
+        }
+        val canonicalUuid = PlayerMovementLimits.canonicalUuid(uuid)
+            ?: throw IllegalArgumentException("移動プレイヤーの UUID が不正です: $uuid")
+        require(PlayerMovementLimits.isValidCoordinate(x, y, z)) {
+            "移動プレイヤーの座標が不正です: $playerName"
+        }
+        require(PlayerMovementLimits.isValidRotation(yaw, pitch)) {
+            "移動プレイヤーの回転が不正です: $playerName"
+        }
+        session.record(
+            type = TYPE_PLAYER_MOVE,
+            world = world,
+            fields = mapOf(
+                FIELD_PLAYER to playerName,
+                FIELD_UUID to canonicalUuid,
+                FIELD_X to x.toString(),
+                FIELD_Y to y.toString(),
+                FIELD_Z to z.toString(),
+                FIELD_YAW to PlayerMovementLimits.normalizeYaw(yaw).toString(),
+                FIELD_PITCH to pitch.toString(),
+            ),
         )
     }
 
@@ -105,12 +152,16 @@ class EventRecorder(private val session: RecordingSession) {
     companion object {
         const val TYPE_PLAYER_JOIN = "PLAYER_JOIN"
         const val TYPE_PLAYER_QUIT = "PLAYER_QUIT"
+        const val TYPE_PLAYER_MOVE = "PLAYER_MOVE"
         const val TYPE_PLAYER_CHAT = "PLAYER_CHAT"
         const val TYPE_BLOCK_BREAK = "BLOCK_BREAK"
         const val TYPE_BLOCK_PLACE = "BLOCK_PLACE"
         const val TYPE_CONTAINER_CHANGE = "CONTAINER_CHANGE"
 
         const val FIELD_PLAYER = "player"
+        const val FIELD_UUID = "uuid"
+        const val FIELD_YAW = "yaw"
+        const val FIELD_PITCH = "pitch"
         const val FIELD_MESSAGE = "message"
         const val FIELD_BLOCK_TYPE = "block_type"
         const val FIELD_X = "x"
