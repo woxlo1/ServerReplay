@@ -56,6 +56,8 @@ class RecordingModule(
             config.chatRecordingEnabled,
             config.movementRecordingEnabled,
             config.movementIntervalTicks,
+            config.entityMovementEnabled,
+            config.entityMovementIntervalTicks,
         )
         plugin.server.pluginManager.registerEvents(newListener, plugin)
 
@@ -89,6 +91,12 @@ class RecordingModule(
             ConsoleMessages.terrainRecordingConfigured(
                 config.terrainRecordingEnabled,
                 config.terrainRadius,
+            ),
+        )
+        logger.info(
+            ConsoleMessages.entityMovementRecordingConfigured(
+                config.entityMovementEnabled,
+                config.entityMovementIntervalTicks,
             ),
         )
 

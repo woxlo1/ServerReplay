@@ -29,6 +29,11 @@ recording:
   terrain-enabled: true
   # 初期地形パッチの半径。1 〜 4 を指定します。デフォルトの 4 は 8×8（最大 64 ブロック）です。
   terrain-radius: 4
+  # true にすると Paper の EntityMoveEvent からエンティティ移動も記録します。デフォルトは false です。
+  # LivingEntity だけが対象で、プレイヤーは PlayerMoveEvent 側で記録します。
+  entity-movement-enabled: false
+  # エンティティ移動サンプルの間隔（tick）。1 〜 20 を指定します。デフォルトは 10 です。
+  entity-movement-interval-ticks: 10
   # true にすると records/ 配下へ .srr ファイルを書き出します。デフォルトは false です。
   # 保存は記録が有効な場合のみ行われ、停止時にファイルを完成させます。
   storage-enabled: false

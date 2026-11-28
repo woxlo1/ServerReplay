@@ -26,6 +26,8 @@ class ConfigManagerValuesTest {
               movement-interval-ticks: 7
               terrain-enabled: false
               terrain-radius: 2
+              entity-movement-enabled: true
+              entity-movement-interval-ticks: 12
               storage-enabled: true
             replay:
               enabled: true
@@ -42,6 +44,8 @@ class ConfigManagerValuesTest {
         assertEquals(7, values["recording.movement-interval-ticks"])
         assertEquals(false, values["recording.terrain-enabled"])
         assertEquals(2, values["recording.terrain-radius"])
+        assertEquals(true, values["recording.entity-movement-enabled"])
+        assertEquals(12, values["recording.entity-movement-interval-ticks"])
         assertEquals(true, values["recording.storage-enabled"])
         assertEquals(true, values["replay.enabled"])
         assertEquals(4, values["replay.tick-interval-ticks"])
@@ -55,6 +59,8 @@ class ConfigManagerValuesTest {
         assertEquals(7, result.config.movementIntervalTicks)
         assertEquals(false, result.config.terrainRecordingEnabled)
         assertEquals(2, result.config.terrainRadius)
+        assertEquals(true, result.config.entityMovementEnabled)
+        assertEquals(12, result.config.entityMovementIntervalTicks)
         assertEquals(true, result.config.storageEnabled)
         assertEquals(true, result.config.replayEnabled)
         assertEquals(4, result.config.replayTickIntervalTicks)

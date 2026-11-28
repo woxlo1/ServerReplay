@@ -53,6 +53,14 @@ object ConsoleMessages {
     fun terrainRecordingConfigured(enabled: Boolean, radius: Int): String =
         "初期地形の記録: ${if (enabled) "有効" else "無効"} / 半径: $radius（${radius * 2}×${radius * 2}）。"
 
+    fun entityMovementRecordingConfigured(enabled: Boolean, intervalTicks: Int): String =
+        "エンティティ移動の記録: ${if (enabled) "有効" else "無効"} / 間隔: $intervalTicks tick。"
+
+    fun entityMovementRecordingRejected(reason: String): String =
+        "エンティティ移動の記録を拒否しました: $reason"
+
+    fun entityMovementRecordingRejectedReason(): String = "エンティティ移動サンプルが不正です。"
+
     fun containerRecordingRejected(reason: String): String = "コンテナの記録を拒否しました: $reason"
 
     fun containerRecordingRejectedReason(): String = "コンテナの内容が不正です。"
