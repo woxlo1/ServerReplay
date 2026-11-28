@@ -5,6 +5,7 @@ import com.woxloi.serverreplay.replay.model.ReplayState
 import com.woxloi.serverreplay.recording.session.EventRecorder
 import com.woxloi.serverreplay.recording.session.RecordingEvent
 import com.woxloi.serverreplay.recording.session.RecordingSnapshot
+import com.woxloi.serverreplay.recording.snapshot.EntitySnapshot
 import com.woxloi.serverreplay.recording.snapshot.PlayerSnapshot
 import com.woxloi.serverreplay.recording.snapshot.SnapshotRecorder
 import kotlin.test.Test
@@ -187,6 +188,51 @@ class ReplaySessionTest {
         val atMiddle = session.stateAt(20L)!!.playerPoses[uuid]!!
         assertEquals(5.0, atMiddle.x, 0.000001)
         assertEquals("Alice", atMiddle.name)
+    }
+
+    @Test
+    fun `stateAt はエンティティ移動サンプルを補間して反映する`() {
+        val uuid = "00000000-0000-4000-8000-000000000002"
+        val snapshot = RecordingSnapshot(
+            10L,
+            "world",
+            100L,
+            false,
+            false,
+            emptyList(),
+            listOf(EntitySnapshot(uuid, "COW", 0.0, 64.0, 0.0, 0.0f, 0.0f)),
+        )
+        val move = { sequence: Long, timestamp: Long, x: Double ->
+            RecordingEvent(
+                sequence = sequence,
+                timestampNanos = timestamp,
+                type = EventRecorder.TYPE_ENTITY_MOVE,
+                world = "world",
+                fields = mapOf(
+                    "uuid" to uuid,
+                    "type" to "COW",
+                    "x" to x.toString(),
+                    "y" to "64.0",
+                    "z" to "0.0",
+                    "yaw" to "0.0",
+                    "pitch" to "0.0",
+                ),
+            )
+        }
+        val session = ReplaySession(
+            ReplayTimeline(
+                "session",
+                0L,
+                listOf(snapshotEvent(0, 10L, snapshot), move(1, 20L, 0.0), move(2, 40L, 10.0)),
+            ),
+        )
+
+        assertEquals(2, session.entityMovementIndex.sampleCount)
+        val atStart = session.stateAt(0L)!!.entityPoses[uuid]!!
+        assertEquals(0.0, atStart.x, 0.000001)
+        val atMiddle = session.stateAt(20L)!!.entityPoses[uuid]!!
+        assertEquals(5.0, atMiddle.x, 0.000001)
+        assertEquals("COW", atMiddle.type)
     }
 
     private fun timeline(): ReplayTimeline {

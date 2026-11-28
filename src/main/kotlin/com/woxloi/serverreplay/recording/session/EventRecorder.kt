@@ -1,5 +1,6 @@
 package com.woxloi.serverreplay.recording.session
 
+import com.woxloi.serverreplay.recording.movement.EntityMovementLimits
 import com.woxloi.serverreplay.recording.movement.PlayerMovementLimits
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
@@ -72,6 +73,51 @@ class EventRecorder(private val session: RecordingSession) {
                 FIELD_Y to y.toString(),
                 FIELD_Z to z.toString(),
                 FIELD_YAW to PlayerMovementLimits.normalizeYaw(yaw).toString(),
+                FIELD_PITCH to pitch.toString(),
+            ),
+        )
+    }
+
+    /**
+     * 1 時点のエンティティ姿勢を記録する。
+     *
+     * 呼び出し側の間引きを前提とし、UUID、種別、有限値、座標と回転の範囲を検証する。
+     * 不正な値はセッションへ渡さず、理由付きで拒否する。
+     */
+    fun entityMove(
+        world: String?,
+        uuid: String,
+        type: String,
+        x: Double,
+        y: Double,
+        z: Double,
+        yaw: Float,
+        pitch: Float,
+    ) {
+        require(world == null || isSafeText(world, MAX_WORLD_LENGTH)) {
+            "エンティティ移動のワールド名が不正です: $world"
+        }
+        val canonicalUuid = EntityMovementLimits.canonicalUuid(uuid)
+            ?: throw IllegalArgumentException("移動エンティティの UUID が不正です: $uuid")
+        require(EntityMovementLimits.isValidType(type)) {
+            "移動エンティティの種別が不正です: $type"
+        }
+        require(EntityMovementLimits.isValidCoordinate(x, y, z)) {
+            "移動エンティティの座標が不正です: $type"
+        }
+        require(EntityMovementLimits.isValidRotation(yaw, pitch)) {
+            "移動エンティティの回転が不正です: $type"
+        }
+        session.record(
+            type = TYPE_ENTITY_MOVE,
+            world = world,
+            fields = mapOf(
+                FIELD_UUID to canonicalUuid,
+                FIELD_ENTITY_TYPE to type,
+                FIELD_X to x.toString(),
+                FIELD_Y to y.toString(),
+                FIELD_Z to z.toString(),
+                FIELD_YAW to EntityMovementLimits.normalizeYaw(yaw).toString(),
                 FIELD_PITCH to pitch.toString(),
             ),
         )
@@ -153,6 +199,7 @@ class EventRecorder(private val session: RecordingSession) {
         const val TYPE_PLAYER_JOIN = "PLAYER_JOIN"
         const val TYPE_PLAYER_QUIT = "PLAYER_QUIT"
         const val TYPE_PLAYER_MOVE = "PLAYER_MOVE"
+        const val TYPE_ENTITY_MOVE = "ENTITY_MOVE"
         const val TYPE_PLAYER_CHAT = "PLAYER_CHAT"
         const val TYPE_BLOCK_BREAK = "BLOCK_BREAK"
         const val TYPE_BLOCK_PLACE = "BLOCK_PLACE"
@@ -160,6 +207,7 @@ class EventRecorder(private val session: RecordingSession) {
 
         const val FIELD_PLAYER = "player"
         const val FIELD_UUID = "uuid"
+        const val FIELD_ENTITY_TYPE = "type"
         const val FIELD_YAW = "yaw"
         const val FIELD_PITCH = "pitch"
         const val FIELD_MESSAGE = "message"
