@@ -2,6 +2,7 @@
 
 package com.woxloi.serverreplay.recording.session
 
+import com.woxloi.serverreplay.recording.movement.PlayerMoveThrottle
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
 import com.woxloi.serverreplay.core.message.ConsoleMessages
@@ -16,9 +17,13 @@ import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.player.AsyncPlayerChatEvent
 import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.plugin.java.JavaPlugin
+
+/** 単調時計から導く間引き単位。Bukkit のサーバー tick とは同期しない。 */
+private const val NANOS_PER_MOVEMENT_TICK = 50_000_000L
 
 /**
  * Bukkit のイベントを受け取り、[EventRecorder] を通じて記録するリスナー。
@@ -27,12 +32,17 @@ import org.bukkit.plugin.java.JavaPlugin
  * バッファや将来の保存処理へは渡さない。ブロック、コンテナ、参加・退出は main スレッドで動作する。
  * チャットは非同期イベントのため、値だけを main スレッドへ渡してから記録する。
  * コンテナはクリック／ドラッグの既定操作後に内容を読むため、次の tick へ移送する。
+ * プレイヤー移動は有効時だけ単調時計で間引きし、位置と回転を数値へ変換してから記録する。
  */
 class RecordingListener(
     private val recorder: EventRecorder,
     private val plugin: JavaPlugin,
     private val chatRecordingEnabled: Boolean,
+    private val movementRecordingEnabled: Boolean,
+    private val movementIntervalTicks: Int,
 ) : Listener {
+
+    private val movementThrottle = PlayerMoveThrottle(movementIntervalTicks)
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onPlayerJoin(event: PlayerJoinEvent) {
@@ -44,6 +54,7 @@ class RecordingListener(
     fun onPlayerQuit(event: PlayerQuitEvent) {
         val player = event.player
         recorder.playerQuit(player.name, player.world.name)
+        movementThrottle.forget(player.uniqueId.toString())
     }
 
     @Suppress("DEPRECATION")
@@ -73,6 +84,36 @@ class RecordingListener(
                     e.message ?: ConsoleMessages.chatRecordingRejectedReason(),
                 ),
             )
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onPlayerMove(event: PlayerMoveEvent) {
+        if (!movementRecordingEnabled) return
+
+        val player = event.player
+        try {
+            // ライブな Bukkit オブジェクトはここで文字列・数値へ変換し、記録側へ渡さない。
+            val uuid = player.uniqueId.toString()
+            val tick = Math.floorDiv(System.nanoTime(), NANOS_PER_MOVEMENT_TICK)
+            if (!movementThrottle.shouldRecord(uuid, tick)) return
+
+            val location = player.location
+            val worldName = player.world.name
+            recorder.playerMove(
+                player.name,
+                worldName,
+                uuid,
+                location.x,
+                location.y,
+                location.z,
+                location.yaw,
+                location.pitch,
+            )
+        } catch (e: IllegalArgumentException) {
+            logMovementRejection(e)
+        } catch (e: RuntimeException) {
+            logMovementRejection(e)
         }
     }
 
@@ -168,6 +209,14 @@ class RecordingListener(
         plugin.logger.warning(
             ConsoleMessages.containerRecordingRejected(
                 error.message ?: ConsoleMessages.containerRecordingRejectedReason(),
+            ),
+        )
+    }
+
+    private fun logMovementRejection(error: Throwable) {
+        plugin.logger.warning(
+            ConsoleMessages.movementRecordingRejected(
+                error.message ?: ConsoleMessages.movementRecordingRejectedReason(),
             ),
         )
     }
