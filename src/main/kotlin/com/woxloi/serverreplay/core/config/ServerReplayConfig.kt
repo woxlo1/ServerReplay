@@ -39,7 +39,19 @@ data class ServerReplayConfig(
 
     /** 移動サンプルの記録間隔（tick）。1 以上 20 以下。 */
     val movementIntervalTicks: Int = 5,
-)
+
+    /** スナップショットに参加者足元の初期地形を含めるか。第一段の挙動を維持するため既定は true。 */
+    val terrainRecordingEnabled: Boolean = true,
+
+    /** 初期地形パッチの半径。取得範囲は 2 * radius 平方で、1 以上 4 以下。 */
+    val terrainRadius: Int = TERRAIN_RADIUS_DEFAULT,
+) {
+    companion object {
+        const val TERRAIN_RADIUS_MIN = 1
+        const val TERRAIN_RADIUS_MAX = 4
+        const val TERRAIN_RADIUS_DEFAULT = TERRAIN_RADIUS_MAX
+    }
+}
 
 /** 設定の読み込み結果。失敗時には日本語の理由を保持する。 */
 sealed class ConfigLoadResult {

@@ -24,6 +24,11 @@ recording:
   # 移動サンプルの間隔（tick）。1 〜 20 を指定します。デフォルトは 5 です。
   # 20 tick = 1 秒。単調な時刻から導いた間隔であり、Bukkit のサーバー tick と同期しません。
   movement-interval-ticks: 5
+  # true にするとスナップショットへ参加者足元の初期地形を含めます。デフォルトは true です。
+  # false にすると初期地形と、そこから導くコンテナ／看板の要約も記録しません。
+  terrain-enabled: true
+  # 初期地形パッチの半径。1 〜 4 を指定します。デフォルトの 4 は 8×8（最大 64 ブロック）です。
+  terrain-radius: 4
   # true にすると records/ 配下へ .srr ファイルを書き出します。デフォルトは false です。
   # 保存は記録が有効な場合のみ行われ、停止時にファイルを完成させます。
   storage-enabled: false

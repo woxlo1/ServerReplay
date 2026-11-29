@@ -50,6 +50,9 @@ object ConsoleMessages {
 
     fun movementRecordingRejectedReason(): String = "移動サンプルが不正です。"
 
+    fun terrainRecordingConfigured(enabled: Boolean, radius: Int): String =
+        "初期地形の記録: ${if (enabled) "有効" else "無効"} / 半径: $radius（${radius * 2}×${radius * 2}）。"
+
     fun containerRecordingRejected(reason: String): String = "コンテナの記録を拒否しました: $reason"
 
     fun containerRecordingRejectedReason(): String = "コンテナの内容が不正です。"

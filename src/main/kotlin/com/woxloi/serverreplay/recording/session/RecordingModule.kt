@@ -3,6 +3,7 @@ package com.woxloi.serverreplay.recording.session
 import com.woxloi.serverreplay.recording.snapshot.BukkitSnapshotSource
 import com.woxloi.serverreplay.recording.snapshot.SnapshotRecorder
 import com.woxloi.serverreplay.recording.snapshot.SnapshotTask
+import com.woxloi.serverreplay.recording.snapshot.TerrainPatchSettings
 import com.woxloi.serverreplay.core.config.ConfigManager
 import com.woxloi.serverreplay.core.message.ConsoleMessages
 import com.woxloi.serverreplay.core.module.ModuleInitializationException
@@ -58,8 +59,12 @@ class RecordingModule(
         )
         plugin.server.pluginManager.registerEvents(newListener, plugin)
 
+        val terrainSettings = TerrainPatchSettings(
+            enabled = config.terrainRecordingEnabled,
+            radius = config.terrainRadius,
+        )
         val snapshotTask = SnapshotTask(
-            BukkitSnapshotSource(plugin.server),
+            BukkitSnapshotSource(plugin.server, terrainSettings),
             SnapshotRecorder(session),
         )
         val taskHandle = snapshotTask.runTaskTimer(
@@ -78,6 +83,12 @@ class RecordingModule(
             ConsoleMessages.movementRecordingConfigured(
                 config.movementRecordingEnabled,
                 config.movementIntervalTicks,
+            ),
+        )
+        logger.info(
+            ConsoleMessages.terrainRecordingConfigured(
+                config.terrainRecordingEnabled,
+                config.terrainRadius,
             ),
         )
 
