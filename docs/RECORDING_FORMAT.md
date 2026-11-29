@@ -46,7 +46,8 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 ### `SNAPSHOT` の初期地形拡張（v1 互換）
 
 `RecordingFormat.VERSION` は `1` のまま、`SNAPSHOT` イベントの `fields` に
-参加者足元の 8×8（最大 64 ブロック）を追加できるようにしました。
+参加者足元の局所パッチ（既定 8×8、最大 64 ブロック）を追加できるようにしました。
+取得範囲は `recording.terrain-enabled`（既定 true）と `recording.terrain-radius`（既定 4、1〜4）で設定します。
 
 | キー | 内容 |
 |---|---|
@@ -59,7 +60,8 @@ Phase 1 のストレージスライスで、独自バイナリ形式 v1 の読�
 `terrain = emptyList()` として読み込みます。件数、重複座標、種別、座標、数値が不正な
 場合は `IllegalArgumentException` で拒否します。NBT、ブロックエンティティ、照明、
 バイオーム、全チャンクの地形は記録しません。詳細は
-[初期地形再生設計](PHASE2_INITIAL_TERRAIN_DESIGN.md) を参照してください。
+[初期地形再生設計](PHASE2_INITIAL_TERRAIN_DESIGN.md) と
+[初期地形設定・取得境界設計](PHASE2_INITIAL_TERRAIN_CONFIG_DESIGN.md) を参照してください。
 
 ### `PLAYER_CHAT` イベント（v1 互換・opt-in）
 
