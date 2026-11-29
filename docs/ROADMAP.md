@@ -4,7 +4,7 @@
 |---|---|---|
 | Phase 0 — Project Foundation | Gradle / Kotlin / Paper、メインクラス、モジュール、設定、ログ、Prefix、CI、ドキュメント、テスト環境 | **実装済み** |
 | Phase 1 — Recording Foundation | 記録エンジン、イベント取得、スナップショット、バッファ、ストレージ、バイナリ形式、圧縮 | 初期スライス実装済み（全体は継続中） |
-| Phase 2 — Basic Replay | プレイヤー / エンティティ / ブロック再生、タイムライン、再生制御、セッション | サーバー不要コアと Bukkit 接続を実装済み（タイムライン / 再生カーソル / スナップショット索引 / 再生セッション / 状態投影 / パス検証 / 再生駆動 / service / コマンド / 隔離ワールド）。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでブロック配置 / 破壊の実適用と元ワールド非改変を確認。スナップショット由来の参加者姿勢とエンティティ姿勢の適用はサーバー不要テスト済みで Paper スモーク未実施。参加者足元 8×8 の初期地形もサーバー不要テスト済みで Paper スモーク未実施。opt-in のチャット記録・再生もサーバー不要テスト済みで Paper スモーク未実施。コンテナ初期内容、看板 4 行、コンテナ操作後の最新内容もサーバー不要テスト済みで Paper スモーク未実施。プレイヤーの連続移動は `PLAYER_MOVE` 記録と時刻補間のサーバー不要コアに加え、opt-in の `PlayerMoveEvent` 間引きリスナーと設定も追加済み（状態投影の姿勢へ反映）。実サーバー発火 / 実ワールド適用 / AI / 完全な NBT / 完全なインベントリ履歴 / 全ワールド再構築は未実装または未検証 |
+| Phase 2 — Basic Replay | プレイヤー / エンティティ / ブロック再生、タイムライン、再生制御、セッション | サーバー不要コアと Bukkit 接続を実装済み（タイムライン / 再生カーソル / スナップショット索引 / 再生セッション / 状態投影 / パス検証 / 再生駆動 / service / コマンド / 隔離ワールド）。Paper 1.21.8 + Multiverse-Core 5.8.2 スモークでブロック配置 / 破壊の実適用と元ワールド非改変を確認。スナップショット由来の参加者姿勢とエンティティ姿勢の適用はサーバー不要テスト済みで Paper スモーク未実施。参加者足元 8×8 の初期地形もサーバー不要テスト済みで Paper スモーク未実施（取得範囲は `recording.terrain-enabled` / `recording.terrain-radius` で設定可能）。opt-in のチャット記録・再生もサーバー不要テスト済みで Paper スモーク未実施。コンテナ初期内容、看板 4 行、コンテナ操作後の最新内容もサーバー不要テスト済みで Paper スモーク未実施。プレイヤーの連続移動は `PLAYER_MOVE` 記録と時刻補間のサーバー不要コアに加え、opt-in の `PlayerMoveEvent` 間引きリスナーと設定も追加済み（状態投影の姿勢へ反映）。実サーバー発火 / 実ワールド適用 / AI / 完全な NBT / 完全なインベントリ履歴 / 全ワールド再構築は未実装または未検証 |
 | Phase 3 — Debugger | イベントタイムライン、Inspector、Event Trace、Breakpoint、タイムトラベルデバッグ | サーバー不要コア追加済み（Event Trace / Breakpoint / Inspector）。コマンド、UI、タイムトラベル操作、実サーバー接続は未実装 |
 | Phase 4 — World Reconstruction | ワールド状態、ブロック・エンティティ再構築、隔離環境 | 未実装 |
 | Phase 5 — Analytics | プレイヤー / コンバット / エンティティ統計、ヒートマップ、高度検索 | サーバー不要コアと `/sr stats` / `/sr search` 接続を追加済み（参加者・ブロック統計、ヒートマップ、上限付き検索）。コンバットは現行 recorder がイベントを発行しないため記録なしを明示。UI、コンバット実記録、高度な索引は未実装 |
@@ -47,6 +47,16 @@ Phase 8 の第十一段として、`recording.share` に共有ディレクトリ
 全パイプライン統合検証の第一段として、決定論的 `.srr` fixture から `EventRecorder` → `RecordingSession` / `RecordingBuffer` → `RecordingStorage` → `ReplayFileLoader` → `ReplaySession` / `ReplayTimeline` → `ReplayStateProjector` → 実 planner → fake `ReplayPlaybackTarget` までをサーバー不要で通し、`ReplayService` の自然終了と破損ファイルの失敗閉じも確認しました。4 件の追加テストと全体ビルド（479 件、0 failures / 0 errors / 0 skipped）で検証しています。詳細は [全パイプライン統合検証設計](FULL_PIPELINE_INTEGRATION_DESIGN.md) を参照してください。実 Paper、Bukkit mock、ブラウザ、E2E、フル統合スイート、in-game コマンド、実サーバー CI、サポートティアは未検証です。
 
 Phase 2 のプレイヤー連続移動第一段として、`PLAYER_MOVE` イベントの記録境界、時刻索引、直前／直後サンプルによる座標・pitch の線形補間と yaw の最短角補間を [プレイヤー連続移動設計](PHASE2_PLAYER_MOVEMENT_DESIGN.md) に定義し、`ReplaySession.stateAt` から補間済み姿勢を返すところまでをサーバー不要で接続しました。第二段として `recording.movement-enabled`（既定 false）と `recording.movement-interval-ticks`（既定 5、1〜20）を追加し、`PlayerMoveThrottle` の UUID 単位の間引きと `RecordingListener.onPlayerMove` の値変換接続を実装しました。不正サンプルは個別に除外し、1 プレイヤー 2048 件・全体 16,384 件の上限で古いサンプルを破棄します。8 件の新規テスト（専用実行 23 件、全体ビルド 495 件、0 failures / 0 errors / 0 skipped）で検証しています。実サーバー上での `PlayerMoveEvent` 発火、補間姿勢の実ワールド適用、E2E、フル統合スイート、サポートティアは未検証です。
+
+Phase 2 の初期地形第二段として、`recording.terrain-enabled`（既定 true）と
+`recording.terrain-radius`（既定 4、1〜4）を追加し、第一段の 8×8・最大 64 ブロックという
+記録形式 v1 契約を維持したまま取得範囲を設定できるようにしました。サーバー不要の
+`TerrainPatchSettings` が決定的な床面座標を計算し、範囲外座標と非有限起点を除外します。
+初期地形を無効にすると、そこから導くコンテナ要約と看板行も記録しません。
+6 件の新規テスト（専用実行 21 件、全体ビルド 501 件、0 failures / 0 errors / 0 skipped）で
+検証しています。実 Paper / Bukkit mock での取得、専用ワールドへの実適用、E2E、
+フル統合スイート、in-game コマンド、実サーバー CI、サポートティアは未検証です。
+詳細は [初期地形設定・取得境界設計](PHASE2_INITIAL_TERRAIN_CONFIG_DESIGN.md) を参照してください。
 
 フェーズをまたぐ機能を一度に実装しません。各フェーズの設計、実装、テスト、検証、ドキュメント更新を完了してから次へ進みます。
 未実装機能を「利用可能」とドキュメントに記載しません。

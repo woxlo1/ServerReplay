@@ -154,6 +154,10 @@
 - `RecordingListener.onPlayerMove`：有効時だけ `PlayerMoveEvent` を間引きし、Bukkit オブジェクトを文字列・数値へ変換してから `EventRecorder.playerMove` へ渡す。不正値は日本語コンソール警告へ落とす。
 - 設定・間引きのテスト 8 件を追加。専用実行 23 件、全体ビルド 495 件、0 failures / 0 errors / 0 skipped。実サーバー上の発火と実ワールド適用は未検証。
 - `docs/PHASE2_PLAYER_MOVEMENT_DESIGN.md`：記録形式、設定、間引き、Bukkit 接続、補間、上限、検証結果と未検証範囲を記録。
+- `recording.terrain-enabled`（既定 true）と `recording.terrain-radius`（既定 4、1〜4）の型付き読み込み、`config.yml` の既定値と説明、`RecordingModule` から `BukkitSnapshotSource` への設定受け渡しと日本語の構成ログ。
+- `TerrainPatchSettings`：有効フラグと半径から決定的な床面座標を計算し、不正半径・非有限起点・範囲外座標を拒否または除外するサーバー不要境界。第一段の 8×8・最大 64 ブロックという v1 契約を維持。
+- 設定・座標のテスト 6 件を追加。専用実行 21 件、全体ビルド 501 件、0 failures / 0 errors / 0 skipped。実 Paper / Bukkit mock での取得と実ワールド適用は未検証。
+- `docs/PHASE2_INITIAL_TERRAIN_CONFIG_DESIGN.md`：設定契約、座標計算、Bukkit 接続、記録形式の互換性、検証結果と未検証範囲を記録。
 
 ### Fixed
 
