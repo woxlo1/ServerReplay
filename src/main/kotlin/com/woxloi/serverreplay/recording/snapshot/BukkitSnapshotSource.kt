@@ -1,7 +1,6 @@
 package com.woxloi.serverreplay.recording.snapshot
 
 import com.woxloi.serverreplay.recording.session.RecordingSnapshot
-import kotlin.math.floor
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.World
@@ -17,7 +16,10 @@ import org.bukkit.entity.Player
  * およびそのワールドに存在するプレイヤー以外のエンティティ。
  * main スレッドから呼び出すことを想定している。
  */
-class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
+class BukkitSnapshotSource(
+    private val server: Server,
+    private val terrainSettings: TerrainPatchSettings = TerrainPatchSettings.DEFAULT,
+) : SnapshotSource {
 
     override fun capture(): RecordingSnapshot? {
         val world = server.worlds.firstOrNull() ?: return null
@@ -81,28 +83,27 @@ class BukkitSnapshotSource(private val server: Server) : SnapshotSource {
         }
     }
 
-    /** 足元の 8×8 を Y 一定の床面として取得し、個別失敗はスキップする。 */
+    /** 設定された半径の足元パッチを Y 一定の床面として取得し、個別失敗はスキップする。 */
     private fun terrainPatch(origin: Location?): List<TerrainBlockSnapshot> {
         if (origin == null) return emptyList()
 
+        val coordinates = terrainSettings.coordinates(origin.x, origin.y, origin.z)
+        if (coordinates.isEmpty()) return emptyList()
+
         val world = origin.world
-        val centerX = floor(origin.x).toInt()
-        val centerY = floor(origin.y).toInt()
-        val centerZ = floor(origin.z).toInt()
-        val half = TerrainBlockSnapshot.PATCH_SIZE / 2
-        val blocks = ArrayList<TerrainBlockSnapshot>(TerrainBlockSnapshot.MAX_PER_SNAPSHOT)
-        for (offsetX in -half until half) {
-            for (offsetZ in -half until half) {
-                val x = centerX + offsetX
-                val y = centerY - 1
-                val z = centerZ + offsetZ
-                try {
-                    blocks += TerrainBlockSnapshot(x, y, z, world.getBlockAt(x, y, z).type.name)
-                } catch (_: RuntimeException) {
-                    Unit
-                } catch (_: LinkageError) {
-                    Unit
-                }
+        val blocks = ArrayList<TerrainBlockSnapshot>(coordinates.size)
+        coordinates.forEach { coordinate ->
+            try {
+                blocks += TerrainBlockSnapshot(
+                    coordinate.x,
+                    coordinate.y,
+                    coordinate.z,
+                    world.getBlockAt(coordinate.x, coordinate.y, coordinate.z).type.name,
+                )
+            } catch (_: RuntimeException) {
+                Unit
+            } catch (_: LinkageError) {
+                Unit
             }
         }
         return blocks

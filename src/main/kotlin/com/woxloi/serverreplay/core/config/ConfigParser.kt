@@ -15,6 +15,8 @@ object ConfigParser {
     private const val CHAT_RECORDING_ENABLED_KEY = "recording.chat-enabled"
     private const val MOVEMENT_RECORDING_ENABLED_KEY = "recording.movement-enabled"
     private const val MOVEMENT_INTERVAL_TICKS_KEY = "recording.movement-interval-ticks"
+    private const val TERRAIN_RECORDING_ENABLED_KEY = "recording.terrain-enabled"
+    private const val TERRAIN_RADIUS_KEY = "recording.terrain-radius"
     private const val REPLAY_ENABLED_KEY = "replay.enabled"
     private const val REPLAY_TICK_INTERVAL_KEY = "replay.tick-interval-ticks"
     private const val REPLAY_DEFAULT_FILE_KEY = "replay.default-file"
@@ -29,6 +31,7 @@ object ConfigParser {
     private const val DEFAULT_CHAT_RECORDING_ENABLED = false
     private const val DEFAULT_MOVEMENT_RECORDING_ENABLED = false
     private const val DEFAULT_MOVEMENT_INTERVAL_TICKS = 5
+    private const val DEFAULT_TERRAIN_RECORDING_ENABLED = true
     private const val MOVEMENT_INTERVAL_MIN = 1
     private const val MOVEMENT_INTERVAL_MAX = 20
     private const val DEFAULT_REPLAY_ENABLED = false
@@ -83,6 +86,25 @@ object ConfigParser {
             "$MOVEMENT_INTERVAL_TICKS_KEY は $MOVEMENT_INTERVAL_MIN 〜 $MOVEMENT_INTERVAL_MAX の整数で指定してください。",
         )
 
+        val terrainRecordingEnabled = booleanValue(
+            values,
+            TERRAIN_RECORDING_ENABLED_KEY,
+            DEFAULT_TERRAIN_RECORDING_ENABLED,
+        ) ?: return ConfigLoadResult.Failure(
+            "$TERRAIN_RECORDING_ENABLED_KEY は true または false で指定してください。",
+        )
+
+        val terrainRadius = intInRangeValue(
+            values,
+            TERRAIN_RADIUS_KEY,
+            ServerReplayConfig.TERRAIN_RADIUS_DEFAULT,
+            ServerReplayConfig.TERRAIN_RADIUS_MIN,
+            ServerReplayConfig.TERRAIN_RADIUS_MAX,
+        ) ?: return ConfigLoadResult.Failure(
+            "$TERRAIN_RADIUS_KEY は ${ServerReplayConfig.TERRAIN_RADIUS_MIN} 〜 " +
+                "${ServerReplayConfig.TERRAIN_RADIUS_MAX} の整数で指定してください。",
+        )
+
         val replayEnabled = booleanValue(values, REPLAY_ENABLED_KEY, DEFAULT_REPLAY_ENABLED)
             ?: return ConfigLoadResult.Failure("$REPLAY_ENABLED_KEY は true または false で指定してください。")
 
@@ -132,6 +154,8 @@ object ConfigParser {
                 chatRecordingEnabled = chatRecordingEnabled,
                 movementRecordingEnabled = movementRecordingEnabled,
                 movementIntervalTicks = movementIntervalTicks,
+                terrainRecordingEnabled = terrainRecordingEnabled,
+                terrainRadius = terrainRadius,
                 replayEnabled = replayEnabled,
                 replayTickIntervalTicks = replayTickInterval,
                 replayDefaultFile = replayDefaultFile,
