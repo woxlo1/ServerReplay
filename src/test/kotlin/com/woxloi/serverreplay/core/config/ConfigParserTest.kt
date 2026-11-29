@@ -42,6 +42,8 @@ class ConfigParserTest {
         assertEquals(false, result.config.storageEnabled)
         assertEquals(false, result.config.movementRecordingEnabled)
         assertEquals(5, result.config.movementIntervalTicks)
+        assertEquals(true, result.config.terrainRecordingEnabled)
+        assertEquals(4, result.config.terrainRadius)
     }
 
     @Test
@@ -134,6 +136,31 @@ class ConfigParserTest {
             assertTrue(interval is ConfigLoadResult.Failure, "拒否されませんでした: $value")
             assertTrue(interval.reason.contains("recording.movement-interval-ticks"))
             assertTrue(interval.reason.contains("1 〜 20"))
+        }
+    }
+
+    @Test
+    fun `初期地形設定は既定で有効で半径 1 〜 4 だけを受け付ける`() {
+        val disabled = ConfigParser.parse(
+            mapOf(
+                "recording.terrain-enabled" to false,
+                "recording.terrain-radius" to 2,
+            )
+        )
+        assertTrue(disabled is ConfigLoadResult.Success)
+        assertEquals(false, disabled.config.terrainRecordingEnabled)
+        assertEquals(2, disabled.config.terrainRadius)
+
+        val invalidFlag = ConfigParser.parse(mapOf("recording.terrain-enabled" to "yes"))
+        assertTrue(invalidFlag is ConfigLoadResult.Failure)
+        assertTrue(invalidFlag.reason.contains("recording.terrain-enabled"))
+        assertTrue(invalidFlag.reason.contains("true または false"))
+
+        listOf(0, 5, "4").forEach { value ->
+            val radius = ConfigParser.parse(mapOf("recording.terrain-radius" to value))
+            assertTrue(radius is ConfigLoadResult.Failure, "拒否されませんでした: $value")
+            assertTrue(radius.reason.contains("recording.terrain-radius"))
+            assertTrue(radius.reason.contains("1 〜 4"))
         }
     }
 
