@@ -88,6 +88,8 @@ class EventRecorderTest {
             customModelData = 3,
             enchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:sharpness", 2)),
             storedEnchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:mending", 1)),
+            hideTooltip = true,
+            enchantmentGlintOverride = false,
         )
 
         recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, listOf(ContainerItemSnapshot(0, "ENCHANTED_BOOK", 1, meta)))
@@ -101,6 +103,8 @@ class EventRecorderTest {
         assertEquals("2", event.fields["items[0].meta.enchants[0].level"])
         assertEquals("minecraft:mending", event.fields["items[0].meta.stored_enchants[0].key"])
         assertEquals("1", event.fields["items[0].meta.stored_enchants[0].level"])
+        assertEquals("true", event.fields["items[0].meta.hide_tooltip"])
+        assertEquals("false", event.fields["items[0].meta.enchantment_glint_override"])
     }
 
     @Test

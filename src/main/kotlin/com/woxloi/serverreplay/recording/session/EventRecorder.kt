@@ -234,6 +234,8 @@ class EventRecorder(private val session: RecordingSession) {
         const val FIELD_ITEM_META_ENCHANT_LEVEL = "level"
         const val FIELD_ITEM_META_STORED_ENCHANT_COUNT = "meta.stored_enchant_count"
         const val FIELD_ITEM_META_STORED_ENCHANTS = "meta.stored_enchants"
+        const val FIELD_ITEM_META_HIDE_TOOLTIP = "meta.hide_tooltip"
+        const val FIELD_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE = "meta.enchantment_glint_override"
 
         const val MAX_NAME_LENGTH = 64
         const val MAX_WORLD_LENGTH = 64
@@ -304,6 +306,12 @@ class EventRecorder(private val session: RecordingSession) {
                     fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_KEY] = enchant.key
                     fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
                 }
+            }
+            if (value.hideTooltip) {
+                fields[itemPrefix + FIELD_ITEM_META_HIDE_TOOLTIP] = true.toString()
+            }
+            value.enchantmentGlintOverride?.let {
+                fields[itemPrefix + FIELD_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE] = it.toString()
             }
         }
 
