@@ -87,4 +87,28 @@ class ContainerItemMetaSnapshotTest {
         assertFailsWith<IllegalArgumentException> { ContainerItemEnchantmentSnapshot("minecraft:sharpness", 0) }
         assertFailsWith<IllegalArgumentException> { ContainerItemEnchantmentSnapshot("minecraft:sharpness", 256) }
     }
+
+    @Test
+    fun `格納エンチャントを保持し検証する`() {
+        val meta = ContainerItemMetaSnapshot(
+            storedEnchants = listOf(
+                ContainerItemEnchantmentSnapshot("minecraft:mending", 1),
+                ContainerItemEnchantmentSnapshot("minecraft:unbreaking", 3),
+            ),
+        )
+        assertEquals(2, meta.storedEnchants.size)
+        assertFailsWith<IllegalArgumentException> {
+            ContainerItemMetaSnapshot(
+                storedEnchants = listOf(
+                    ContainerItemEnchantmentSnapshot("minecraft:unbreaking", 3),
+                    ContainerItemEnchantmentSnapshot("minecraft:mending", 1),
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            ContainerItemMetaSnapshot(
+                storedEnchants = List(17) { ContainerItemEnchantmentSnapshot("minecraft:e$it", 1) },
+            )
+        }
+    }
 }

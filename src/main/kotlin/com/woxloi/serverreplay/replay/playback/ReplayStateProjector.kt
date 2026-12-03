@@ -317,6 +317,26 @@ object ReplayStateProjector {
             throw IllegalArgumentException("コンテナ変更イベントのエンチャント数と実際の内容が一致しません: ${event.sequence}")
         }
 
+        val storedEnchantCount = readOptionalMetaCount(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_STORED_ENCHANT_COUNT,
+            "格納エンチャント数", ContainerItemMetaSnapshot.MAX_STORED_ENCHANTS,
+        )
+        val storedEnchants = ArrayList<ContainerItemEnchantmentSnapshot>(storedEnchantCount)
+        repeat(storedEnchantCount) { index ->
+            val enchantPrefix = "$itemPrefix${EventRecorder.FIELD_ITEM_META_STORED_ENCHANTS}[$index]."
+            val keyKey = enchantPrefix + EventRecorder.FIELD_ITEM_META_ENCHANT_KEY
+            val levelKey = enchantPrefix + EventRecorder.FIELD_ITEM_META_ENCHANT_LEVEL
+            val enchantKey = required(keyKey, "コンテナ変更イベントの格納エンチャント情報が不足しています")
+            val levelText = required(levelKey, "コンテナ変更イベントの格納エンチャント情報が不足しています")
+            val level = levelText.toIntOrNull()
+                ?: throw IllegalArgumentException("コンテナ変更イベントの格納エンチャントレベルが不正です: ${event.sequence} / $levelKey")
+            storedEnchants += ContainerItemEnchantmentSnapshot(enchantKey, level)
+        }
+        val storedEnchantExtra = "$itemPrefix${EventRecorder.FIELD_ITEM_META_STORED_ENCHANTS}[$storedEnchantCount].key"
+        if (event.fields.containsKey(storedEnchantExtra)) {
+            throw IllegalArgumentException("コンテナ変更イベントの格納エンチャント数と実際の内容が一致しません: ${event.sequence}")
+        }
+
         val unknown = metaKeys.firstOrNull { it !in recognized }
         if (unknown != null) {
             throw IllegalArgumentException("コンテナ変更イベントのメタデータに未知のキーがあります: ${event.sequence} / $unknown")
@@ -331,6 +351,7 @@ object ReplayStateProjector {
             unbreakable = unbreakable,
             itemFlags = itemFlags.toList(),
             enchants = enchants.toList(),
+            storedEnchants = storedEnchants.toList(),
         )
         return meta.takeUnless { it.isEmpty() }
     }
