@@ -21,6 +21,8 @@ data class ReplayContainerItemMeta(
     val tooltipStyle: String? = null,
     val itemModel: String? = null,
     val maxDamage: Int? = null,
+    val glider: Boolean = false,
+    val enchantable: Int? = null,
 ) {
     init {
         // Recording 側と同じ検証ルールを再利用して、投影/読込境界で fail-closed にする。
@@ -42,6 +44,8 @@ data class ReplayContainerItemMeta(
             tooltipStyle = tooltipStyle,
             itemModel = itemModel,
             maxDamage = maxDamage,
+            glider = glider,
+            enchantable = enchantable,
         )
     }
 
@@ -62,7 +66,9 @@ data class ReplayContainerItemMeta(
             rarity == null &&
             tooltipStyle == null &&
             itemModel == null &&
-            maxDamage == null
+            maxDamage == null &&
+            !glider &&
+            enchantable == null
 
     fun toSnapshot(): ContainerItemMetaSnapshot = ContainerItemMetaSnapshot(
         displayName = displayName,
@@ -82,6 +88,8 @@ data class ReplayContainerItemMeta(
         tooltipStyle = tooltipStyle,
         itemModel = itemModel,
         maxDamage = maxDamage,
+        glider = glider,
+        enchantable = enchantable,
     )
 
     companion object {
@@ -104,6 +112,8 @@ data class ReplayContainerItemMeta(
                 tooltipStyle = snapshot.tooltipStyle,
                 itemModel = snapshot.itemModel,
                 maxDamage = snapshot.maxDamage,
+                glider = snapshot.glider,
+                enchantable = snapshot.enchantable,
             )
     }
 }

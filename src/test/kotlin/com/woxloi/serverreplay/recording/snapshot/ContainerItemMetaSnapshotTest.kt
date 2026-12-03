@@ -37,6 +37,8 @@ class ContainerItemMetaSnapshotTest {
             tooltipStyle = "minecraft:my_style",
             itemModel = "minecraft:custom_model",
             maxDamage = 250,
+            glider = true,
+            enchantable = 15,
         )
         assertEquals("名前", meta.displayName)
         assertEquals(listOf("1行目", "2行目"), meta.lore)
@@ -54,6 +56,8 @@ class ContainerItemMetaSnapshotTest {
         assertEquals("minecraft:my_style", meta.tooltipStyle)
         assertEquals("minecraft:custom_model", meta.itemModel)
         assertEquals(250, meta.maxDamage)
+        assertTrue(meta.glider)
+        assertEquals(15, meta.enchantable)
     }
 
     @Test
@@ -155,5 +159,7 @@ class ContainerItemMetaSnapshotTest {
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(itemModel = "minecraft:Bad") }
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxDamage = 0) }
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxDamage = 32768) }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(enchantable = 0) }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(enchantable = 32768) }
     }
 }

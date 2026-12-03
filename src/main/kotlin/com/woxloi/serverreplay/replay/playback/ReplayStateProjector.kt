@@ -355,6 +355,12 @@ object ReplayStateProjector {
         val maxDamage = readOptionalMetaInt(
             event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_MAX_DAMAGE, "最大耐久値",
         )
+        val glider = readOptionalMetaBoolean(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_GLIDER, "グライダー",
+        ) ?: false
+        val enchantable = readOptionalMetaInt(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_ENCHANTABLE, "エンチャント適性",
+        )
 
         val unknown = metaKeys.firstOrNull { it !in recognized }
         if (unknown != null) {
@@ -379,6 +385,8 @@ object ReplayStateProjector {
             tooltipStyle = tooltipStyle,
             itemModel = itemModel,
             maxDamage = maxDamage,
+            glider = glider,
+            enchantable = enchantable,
         )
         return meta.takeUnless { it.isEmpty() }
     }
