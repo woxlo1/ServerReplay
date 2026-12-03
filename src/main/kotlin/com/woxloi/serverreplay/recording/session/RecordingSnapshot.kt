@@ -201,6 +201,8 @@ data class RecordingSnapshot(
         private const val FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL = "level"
         private const val FIELD_CONTAINER_ITEM_META_STORED_ENCHANT_COUNT = "meta.stored_enchant_count"
         private const val FIELD_CONTAINER_ITEM_META_STORED_ENCHANTS = "meta.stored_enchants"
+        private const val FIELD_CONTAINER_ITEM_META_HIDE_TOOLTIP = "meta.hide_tooltip"
+        private const val FIELD_CONTAINER_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE = "meta.enchantment_glint_override"
 
         private const val FIELD_SIGN_COUNT = "sign_count"
         private const val FIELD_SIGN_X = "x"
@@ -247,6 +249,12 @@ data class RecordingSnapshot(
                     fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_KEY] = enchant.key
                     fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
                 }
+            }
+            if (value.hideTooltip) {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_HIDE_TOOLTIP] = true.toString()
+            }
+            value.enchantmentGlintOverride?.let {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE] = it.toString()
             }
         }
 
@@ -359,6 +367,13 @@ data class RecordingSnapshot(
                 throw IllegalArgumentException("コンテナアイテムの格納エンチャント数と実際の内容が一致しません。")
             }
 
+            val hideTooltip = readOptionalMetaBoolean(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_HIDE_TOOLTIP, "ツールチップ非表示",
+            ) ?: false
+            val enchantmentGlintOverride = readOptionalMetaBoolean(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE, "エンチャント光沢上書き",
+            )
+
             val unknown = metaKeys.firstOrNull { it !in recognized }
             if (unknown != null) {
                 throw IllegalArgumentException("コンテナアイテムのメタデータに未知のキーがあります: $unknown")
@@ -374,6 +389,8 @@ data class RecordingSnapshot(
                 itemFlags = itemFlags.toList(),
                 enchants = enchants.toList(),
                 storedEnchants = storedEnchants.toList(),
+                hideTooltip = hideTooltip,
+                enchantmentGlintOverride = enchantmentGlintOverride,
             )
             return meta.takeUnless { it.isEmpty() }
         }

@@ -16,6 +16,8 @@ data class ContainerItemMetaSnapshot(
     val itemFlags: List<String> = emptyList(),
     val enchants: List<ContainerItemEnchantmentSnapshot> = emptyList(),
     val storedEnchants: List<ContainerItemEnchantmentSnapshot> = emptyList(),
+    val hideTooltip: Boolean = false,
+    val enchantmentGlintOverride: Boolean? = null,
 ) {
     init {
         displayName?.let { requireValidText(it, "表示名", MAX_DISPLAY_NAME_LENGTH) }
@@ -59,7 +61,9 @@ data class ContainerItemMetaSnapshot(
             !unbreakable &&
             itemFlags.isEmpty() &&
             enchants.isEmpty() &&
-            storedEnchants.isEmpty()
+            storedEnchants.isEmpty() &&
+            !hideTooltip &&
+            enchantmentGlintOverride == null
 
     private fun totalTextLength(): Int {
         var total = displayName?.length ?: 0

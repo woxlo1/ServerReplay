@@ -719,6 +719,8 @@ class BukkitReplayPlaybackTarget(
             value.repairCost?.let { itemMeta.repairCost = it }
         }
         itemMeta.isUnbreakable = value.unbreakable
+        itemMeta.isHideTooltip = value.hideTooltip
+        itemMeta.setEnchantmentGlintOverride(value.enchantmentGlintOverride)
         if (value.itemFlags.isNotEmpty()) {
             itemMeta.addItemFlags(*value.itemFlags.mapNotNull { flagName ->
                 try {
