@@ -22,6 +22,8 @@ data class ContainerItemMetaSnapshot(
     val maxStackSize: Int? = null,
     val rarity: String? = null,
     val tooltipStyle: String? = null,
+    val itemModel: String? = null,
+    val maxDamage: Int? = null,
 ) {
     init {
         displayName?.let { requireValidText(it, "表示名", MAX_DISPLAY_NAME_LENGTH) }
@@ -64,6 +66,14 @@ data class ContainerItemMetaSnapshot(
                 "アイテムツールチップスタイルが不正です: $it"
             }
         }
+        itemModel?.let {
+            require(it.length in 1..MAX_ITEM_MODEL_LENGTH && NAMESPACED_KEY_PATTERN.matches(it)) {
+                "アイテムモデルが不正です: $it"
+            }
+        }
+        maxDamage?.let {
+            require(it in MIN_MAX_DAMAGE..MAX_MAX_DAMAGE) { "アイテム最大耐久値が範囲外です: $it" }
+        }
         require(totalTextLength() <= MAX_TOTAL_TEXT_LENGTH) {
             "アイテムメタデータの文字数が上限を超えています: ${totalTextLength()}"
         }
@@ -84,7 +94,9 @@ data class ContainerItemMetaSnapshot(
             !fireResistant &&
             maxStackSize == null &&
             rarity == null &&
-            tooltipStyle == null
+            tooltipStyle == null &&
+            itemModel == null &&
+            maxDamage == null
 
     private fun totalTextLength(): Int {
         var total = displayName?.length ?: 0
@@ -94,6 +106,7 @@ data class ContainerItemMetaSnapshot(
         for (flag in itemFlags) total += flag.length
         total += rarity?.length ?: 0
         total += tooltipStyle?.length ?: 0
+        total += itemModel?.length ?: 0
         return total
     }
 
@@ -113,6 +126,9 @@ data class ContainerItemMetaSnapshot(
         const val MAX_MAX_STACK_SIZE = 99
         const val MAX_RARITY_LENGTH = 32
         const val MAX_TOOLTIP_STYLE_LENGTH = 128
+        const val MAX_ITEM_MODEL_LENGTH = 128
+        const val MIN_MAX_DAMAGE = 1
+        const val MAX_MAX_DAMAGE = 32767
         const val MAX_TOTAL_TEXT_LENGTH = 4096
 
         private val CONTROL_CHAR_REGEX = Regex("[\\p{Cntrl}]")

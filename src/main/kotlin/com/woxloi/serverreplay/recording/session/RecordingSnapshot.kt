@@ -207,6 +207,8 @@ data class RecordingSnapshot(
         private const val FIELD_CONTAINER_ITEM_META_MAX_STACK_SIZE = "meta.max_stack_size"
         private const val FIELD_CONTAINER_ITEM_META_RARITY = "meta.rarity"
         private const val FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE = "meta.tooltip_style"
+        private const val FIELD_CONTAINER_ITEM_META_ITEM_MODEL = "meta.item_model"
+        private const val FIELD_CONTAINER_ITEM_META_MAX_DAMAGE = "meta.max_damage"
 
         private const val FIELD_SIGN_COUNT = "sign_count"
         private const val FIELD_SIGN_X = "x"
@@ -271,6 +273,12 @@ data class RecordingSnapshot(
             }
             value.tooltipStyle?.let {
                 fields[itemPrefix + FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE] = it
+            }
+            value.itemModel?.let {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ITEM_MODEL] = it
+            }
+            value.maxDamage?.let {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_MAX_DAMAGE] = it.toString()
             }
         }
 
@@ -401,6 +409,12 @@ data class RecordingSnapshot(
             val tooltipStyle = fields[itemPrefix + FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE]?.also {
                 recognized += itemPrefix + FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE
             }
+            val itemModel = fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ITEM_MODEL]?.also {
+                recognized += itemPrefix + FIELD_CONTAINER_ITEM_META_ITEM_MODEL
+            }
+            val maxDamage = readOptionalMetaInt(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_MAX_DAMAGE, "最大耐久値",
+            )
 
             val unknown = metaKeys.firstOrNull { it !in recognized }
             if (unknown != null) {
@@ -423,6 +437,8 @@ data class RecordingSnapshot(
                 maxStackSize = maxStackSize,
                 rarity = rarity,
                 tooltipStyle = tooltipStyle,
+                itemModel = itemModel,
+                maxDamage = maxDamage,
             )
             return meta.takeUnless { it.isEmpty() }
         }

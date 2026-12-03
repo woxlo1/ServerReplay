@@ -418,6 +418,8 @@ class RecordingSnapshotFieldsTest {
             maxStackSize = 16,
             rarity = "EPIC",
             tooltipStyle = "minecraft:my_style",
+            itemModel = "minecraft:custom_model",
+            maxDamage = 250,
         )
         val snapshot = RecordingSnapshot(
             10L, "world", 0L, false, false, emptyList(), emptyList(), emptyList(),
@@ -436,6 +438,8 @@ class RecordingSnapshotFieldsTest {
         assertEquals("16", fields["containers[0].items[0].meta.max_stack_size"])
         assertEquals("EPIC", fields["containers[0].items[0].meta.rarity"])
         assertEquals("minecraft:my_style", fields["containers[0].items[0].meta.tooltip_style"])
+        assertEquals("minecraft:custom_model", fields["containers[0].items[0].meta.item_model"])
+        assertEquals("250", fields["containers[0].items[0].meta.max_damage"])
         assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
     }
 

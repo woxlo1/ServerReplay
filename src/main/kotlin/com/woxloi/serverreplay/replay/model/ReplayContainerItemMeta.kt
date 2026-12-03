@@ -19,6 +19,8 @@ data class ReplayContainerItemMeta(
     val maxStackSize: Int? = null,
     val rarity: String? = null,
     val tooltipStyle: String? = null,
+    val itemModel: String? = null,
+    val maxDamage: Int? = null,
 ) {
     init {
         // Recording 側と同じ検証ルールを再利用して、投影/読込境界で fail-closed にする。
@@ -38,6 +40,8 @@ data class ReplayContainerItemMeta(
             maxStackSize = maxStackSize,
             rarity = rarity,
             tooltipStyle = tooltipStyle,
+            itemModel = itemModel,
+            maxDamage = maxDamage,
         )
     }
 
@@ -56,7 +60,9 @@ data class ReplayContainerItemMeta(
             !fireResistant &&
             maxStackSize == null &&
             rarity == null &&
-            tooltipStyle == null
+            tooltipStyle == null &&
+            itemModel == null &&
+            maxDamage == null
 
     fun toSnapshot(): ContainerItemMetaSnapshot = ContainerItemMetaSnapshot(
         displayName = displayName,
@@ -74,6 +80,8 @@ data class ReplayContainerItemMeta(
         maxStackSize = maxStackSize,
         rarity = rarity,
         tooltipStyle = tooltipStyle,
+        itemModel = itemModel,
+        maxDamage = maxDamage,
     )
 
     companion object {
@@ -94,6 +102,8 @@ data class ReplayContainerItemMeta(
                 maxStackSize = snapshot.maxStackSize,
                 rarity = snapshot.rarity,
                 tooltipStyle = snapshot.tooltipStyle,
+                itemModel = snapshot.itemModel,
+                maxDamage = snapshot.maxDamage,
             )
     }
 }

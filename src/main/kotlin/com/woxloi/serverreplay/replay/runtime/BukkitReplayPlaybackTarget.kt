@@ -740,6 +740,20 @@ class BukkitReplayPlaybackTarget(
             } ?: return ConsoleMessages.replayContainerItemMetaInvalid("ツールチップスタイルが不正です: $styleKey")
         }
         itemMeta.setTooltipStyle(tooltipStyle)
+        val itemModel = value.itemModel?.let { modelKey ->
+            try {
+                NamespacedKey.fromString(modelKey)
+            } catch (_: IllegalArgumentException) {
+                null
+            } ?: return ConsoleMessages.replayContainerItemMetaInvalid("アイテムモデルが不正です: $modelKey")
+        }
+        itemMeta.setItemModel(itemModel)
+        if (value.maxDamage != null && itemMeta !is Damageable) {
+            return ConsoleMessages.replayContainerItemMetaInvalid("最大耐久値はこのアイテムに適用できません")
+        }
+        if (itemMeta is Damageable) {
+            itemMeta.setMaxDamage(value.maxDamage)
+        }
         if (value.itemFlags.isNotEmpty()) {
             itemMeta.addItemFlags(*value.itemFlags.mapNotNull { flagName ->
                 try {
