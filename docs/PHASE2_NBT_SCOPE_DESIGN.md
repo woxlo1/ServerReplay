@@ -178,19 +178,30 @@ ItemMeta はコンテナアイテムの追加キーとして記録する。キ�
 - service/target 契約: fake target が受け取る `ReplayContainerItem.meta` を検証する。
 - Bukkit adapter: サーバー不要で可能な範囲は契約テストに留め、実 Paper/Bukkit mock は未検証として明記する。
 
-## 未解決事項
+## 第一段実装で確定した事項
 
-実装前に決める必要がある項目:
+- **文字列表現**: 表示名と Lore は Bukkit `ItemMeta` の legacy String API
+  (`getDisplayName` / `setDisplayName` / `getLore` / `setLore`) で取得・適用する。
+  Paper 1.21 では deprecation 警告があるため、Bukkit adapter の該当呼び出し箇所に限定して
+  `@Suppress("DEPRECATION")` を付ける。記録形式には plain string として保存する。
+  Adventure Component のリッチ表現は第一段では扱わない。
+- **エンチャント表現**: `Enchantment.getKey().toString()` の `namespace:key` 文字列で記録する。
+  読込/投影時は `NamespacedKey` 形式（小文字英数字/`._-/`、`:` 区切り）として検証する。
+  適用時は `Enchantment.getByKey` で解決できるものだけを適用し、解決できない場合は fail-closed で拒否する。
+- **未知 meta キーの扱い**: fail-closed。既知の `meta.*` キー以外は記録境界・読込・投影で拒否する。
+- **記録/検証失敗の粒度**: 不正な item meta は黙って捨てない。記録境界ではそのコンテナ要約/変更イベントの記録を拒否し、
+  読込・投影・planner では対象コンテナ/変更イベント全体を拒否する（部分適用なし）。
+- **第一段の採用フィールド**: `displayName`, `lore`, `customModelData`, `damage`, `repairCost`,
+  `unbreakable`, `itemFlags`, `enchants`。すべて任意。meta が空の場合は既存どおり plain `ItemStack(material, amount)`。
+- **サイズ上限（第一段）**: 表示名 128 文字、Lore 32 行・各 128 文字、エンチャント 16 件、ItemFlag 16 件、
+  enchantment level 1..255、damage 0..32767、repairCost 0..65535、customModelData は signed 32-bit int、
+  1 アイテムあたり meta 総文字数 4096 文字。
 
-- **文字列表現**: Adventure Component を使うか、legacy 文字列を使うか。
-  Paper 1.21 系の公開 API と既存コードの依存方針に合わせて決める。
-- **エンチャント表現**: `NamespacedKey` の完全文字列を使うか、旧名互換を持つか。
-- **未知 meta キーの扱い**: 将来拡張のため無視するか、第一段は fail-closed で拒否するか。
-  安全側の既定は fail-closed。
-- **記録失敗の粒度**: 不正 meta のアイテムだけ除外するか、コンテナ/イベント全体を拒否するか。
-  部分的な黙殺は再現性を落とすため、原則拒否を第一候補とする。
-- **サイズ上限の最終値**: `RECORDING_FORMAT.md`、`RecordingFileReader` の最大サイズ、
-  replay planner 上限との整合。
+## 残る未解決事項
+
+- Adventure Component のリッチ表現（クリック/ホバー/装飾コンポーネント）を将来どう正規化するか。
+- `PersistentDataContainer`、BookMeta、PotionMeta、Bundle 等の複合メタデータをどの段階で扱うか。
+- enchantment の未知キーを将来バージョン互換でどう扱うか（現時点は fail-closed）。
 
 ## 対象外
 
@@ -203,10 +214,24 @@ ItemMeta はコンテナアイテムの追加キーとして記録する。キ�
 
 ## 検証
 
-この変更は設計ドキュメントの追加のみであり、実装・テストコードの変更は含まない。
-この段階では Gradle テスト、ビルド、実サーバー検証は実行していない。
+コンテナアイテム ItemMeta 第一段の初期実装スライスとして、以下を実装した。
 
-- `git diff --check` → exit 0（差分の空白/改行エラーなし）。
+- `ContainerItemMetaSnapshot` / `ContainerItemEnchantmentSnapshot` で公開 API 由来の限定 meta を検証。
+- `ContainerItemSnapshot` / `ReplayContainerItem` に任意 `meta` を追加し、空 meta は省略。
+- `RecordingSnapshot` / `EventRecorder` / `ReplayStateProjector` で `SNAPSHOT` と `CONTAINER_CHANGE` の meta を平坦フィールドとして往復。未知の `meta.*` キー、count 不一致、不正値は fail-closed で拒否。
+- `BukkitContainerItemMetaCapture` で記録境界の限定 ItemMeta 抽出を追加。
+- `BukkitReplayPlaybackTarget` で item meta を事前検証し、未知 enchant / flag や適用失敗はコンテナ書き込み全体を失敗として rollback。
+- `ConsoleMessages` に meta 不正時の日本語メッセージを追加。
+- `docs/RECORDING_FORMAT.md` に `SNAPSHOT` / `CONTAINER_CHANGE` の meta フィールドを追記。
 
-実 Paper、Bukkit mock、ブラウザ、E2E、フル統合スイート、in-game コマンド、
-実サーバー CI、サポートティア、一般提供は未検証である。
+サーバー不要テストとビルドは ASCII junction
+`C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` 経由で実行した。
+
+- `.\gradlew.bat test --rerun-tasks --tests 'com.woxloi.serverreplay.recording.snapshot.ContainerItemMetaSnapshotTest' --tests 'com.woxloi.serverreplay.recording.session.RecordingSnapshotFieldsTest' --tests 'com.woxloi.serverreplay.recording.session.EventRecorderTest' --tests 'com.woxloi.serverreplay.replay.playback.ReplayContainerPlaybackPlannerTest' --tests 'com.woxloi.serverreplay.replay.playback.ReplayContainerChangePlaybackPlannerTest' --console=plain --no-daemon` → `BUILD SUCCESSFUL`
+- `.\gradlew.bat clean build --console=plain --no-daemon` → `BUILD SUCCESSFUL`（XML 76 files / 519 tests / 0 failures / 0 errors / 0 skipped）
+- `git diff --check` → exit 0
+
+実 Paper サーバー、Bukkit mock、ブラウザ、E2E、フル統合スイート、in-game コマンド、
+実サーバー CI、サポートティア、一般提供は未検証である。Adventure Component のリッチ表現、
+`PersistentDataContainer` / Book / Potion / Bundle 等の複合メタデータ、未知 enchant の
+将来互換は未実装である。
