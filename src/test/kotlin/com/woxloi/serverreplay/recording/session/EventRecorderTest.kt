@@ -87,9 +87,10 @@ class EventRecorderTest {
             lore = listOf("説明"),
             customModelData = 3,
             enchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:sharpness", 2)),
+            storedEnchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:mending", 1)),
         )
 
-        recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, listOf(ContainerItemSnapshot(0, "DIAMOND_SWORD", 1, meta)))
+        recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, listOf(ContainerItemSnapshot(0, "ENCHANTED_BOOK", 1, meta)))
 
         val event = session.drain(10).single()
         assertEquals("名前", event.fields["items[0].meta.name"])
@@ -98,6 +99,8 @@ class EventRecorderTest {
         assertEquals("3", event.fields["items[0].meta.custom_model_data"])
         assertEquals("minecraft:sharpness", event.fields["items[0].meta.enchants[0].key"])
         assertEquals("2", event.fields["items[0].meta.enchants[0].level"])
+        assertEquals("minecraft:mending", event.fields["items[0].meta.stored_enchants[0].key"])
+        assertEquals("1", event.fields["items[0].meta.stored_enchants[0].level"])
     }
 
     @Test

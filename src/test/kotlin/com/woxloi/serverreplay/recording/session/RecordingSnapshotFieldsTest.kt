@@ -411,16 +411,19 @@ class RecordingSnapshotFieldsTest {
             unbreakable = true,
             itemFlags = listOf("HIDE_ATTRIBUTES"),
             enchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:sharpness", 5)),
+            storedEnchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:mending", 1)),
         )
         val snapshot = RecordingSnapshot(
             10L, "world", 0L, false, false, emptyList(), emptyList(), emptyList(),
-            listOf(ContainerSnapshot(1, 63, -2, "CHEST", listOf(ContainerItemSnapshot(0, "DIAMOND_SWORD", 1, meta)))),
+            listOf(ContainerSnapshot(1, 63, -2, "CHEST", listOf(ContainerItemSnapshot(0, "ENCHANTED_BOOK", 1, meta)))),
         )
 
         val fields = snapshot.toFields()
         assertEquals("名前付き", fields["containers[0].items[0].meta.name"])
         assertEquals("2", fields["containers[0].items[0].meta.lore_count"])
         assertEquals("minecraft:sharpness", fields["containers[0].items[0].meta.enchants[0].key"])
+        assertEquals("minecraft:mending", fields["containers[0].items[0].meta.stored_enchants[0].key"])
+        assertEquals("1", fields["containers[0].items[0].meta.stored_enchants[0].level"])
         assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
     }
 
