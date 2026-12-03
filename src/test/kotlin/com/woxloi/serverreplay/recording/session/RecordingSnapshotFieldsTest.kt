@@ -1,5 +1,7 @@
 package com.woxloi.serverreplay.recording.session
 
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemEnchantmentSnapshot
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemMetaSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
 import com.woxloi.serverreplay.recording.snapshot.EntitySnapshot
@@ -396,6 +398,45 @@ class RecordingSnapshotFieldsTest {
                 RecordingSnapshot.fromFields("world", duplicateSlot)
             }.message!!.contains("重複"),
         )
+    }
+
+    @Test
+    fun `コンテナアイテムメタデータを往復できる`() {
+        val meta = ContainerItemMetaSnapshot(
+            displayName = "名前付き",
+            lore = listOf("1行目", "2行目"),
+            customModelData = 7,
+            damage = 3,
+            repairCost = 2,
+            unbreakable = true,
+            itemFlags = listOf("HIDE_ATTRIBUTES"),
+            enchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:sharpness", 5)),
+        )
+        val snapshot = RecordingSnapshot(
+            10L, "world", 0L, false, false, emptyList(), emptyList(), emptyList(),
+            listOf(ContainerSnapshot(1, 63, -2, "CHEST", listOf(ContainerItemSnapshot(0, "DIAMOND_SWORD", 1, meta)))),
+        )
+
+        val fields = snapshot.toFields()
+        assertEquals("名前付き", fields["containers[0].items[0].meta.name"])
+        assertEquals("2", fields["containers[0].items[0].meta.lore_count"])
+        assertEquals("minecraft:sharpness", fields["containers[0].items[0].meta.enchants[0].key"])
+        assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
+    }
+
+    @Test
+    fun `未知のコンテナアイテムメタデータキーは拒否する`() {
+        val snapshot = RecordingSnapshot(
+            10L, "world", 0L, false, false, emptyList(), emptyList(), emptyList(),
+            listOf(ContainerSnapshot(1, 63, -2, "CHEST", listOf(ContainerItemSnapshot(0, "DIRT", 1)))),
+        )
+        val fields = snapshot.toFields().toMutableMap()
+        fields["containers[0].items[0].meta.unknown"] = "x"
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            RecordingSnapshot.fromFields("world", fields)
+        }
+        assertTrue(error.message!!.contains("未知のキー"))
     }
 
     @Test

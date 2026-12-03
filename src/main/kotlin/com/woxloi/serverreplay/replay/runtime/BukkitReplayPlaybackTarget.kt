@@ -29,7 +29,12 @@ import org.bukkit.block.Sign
 import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
+import org.bukkit.NamespacedKey
+import org.bukkit.enchantments.Enchantment
+import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.meta.Damageable
+import org.bukkit.inventory.meta.Repairable
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
@@ -365,7 +370,7 @@ class BukkitReplayPlaybackTarget(
                 )
             }
 
-            val items = ArrayList<Triple<Int, Material, Int>>(container.items.size)
+            val items = ArrayList<ResolvedContainerItem>(container.items.size)
             for (item in container.items) {
                 val material = resolveExact(item.material)?.takeIf { it.isItem }
                     ?: return ReplayPlaybackResult.Failure(
@@ -376,7 +381,11 @@ class BukkitReplayPlaybackTarget(
                         ConsoleMessages.replayContainerSlotInvalid(item.slot),
                     )
                 }
-                items += Triple(item.slot, material, item.amount)
+                val metaFailure = validateItemMeta(item.meta)
+                if (metaFailure != null) {
+                    return ReplayPlaybackResult.Failure(metaFailure)
+                }
+                items += ResolvedContainerItem(item.slot, material, item.amount, item.meta)
             }
             resolved += ResolvedContainer(state, items.toList())
         }
@@ -387,8 +396,10 @@ class BukkitReplayPlaybackTarget(
                 val previous = container.state.inventory.contents.map { it?.clone() }.toTypedArray()
                 written += PendingContainerWrite(container.state, previous)
                 container.state.inventory.clear()
-                for ((slot, material, amount) in container.items) {
-                    container.state.inventory.setItem(slot, ItemStack(material, amount))
+                for (item in container.items) {
+                    val stack = ItemStack(item.material, item.amount)
+                    applyItemMeta(stack, item.meta)
+                    container.state.inventory.setItem(item.slot, stack)
                 }
                 container.state.update()
             } catch (_: RuntimeException) {
@@ -636,13 +647,83 @@ class BukkitReplayPlaybackTarget(
 
     private data class ResolvedContainer(
         val state: Container,
-        val items: List<Triple<Int, Material, Int>>,
+        val items: List<ResolvedContainerItem>,
+    )
+
+    private data class ResolvedContainerItem(
+        val slot: Int,
+        val material: Material,
+        val amount: Int,
+        val meta: com.woxloi.serverreplay.replay.model.ReplayContainerItemMeta?,
     )
 
     private data class PendingContainerWrite(
         val state: Container,
         val previous: Array<ItemStack?>,
     )
+
+    @Suppress("DEPRECATION")
+    private fun validateItemMeta(meta: com.woxloi.serverreplay.replay.model.ReplayContainerItemMeta?): String? {
+        val value = meta?.takeUnless { it.isEmpty() } ?: return null
+        for (flag in value.itemFlags) {
+            try {
+                ItemFlag.valueOf(flag)
+            } catch (_: IllegalArgumentException) {
+                return ConsoleMessages.replayContainerItemFlagInvalid(flag)
+            }
+        }
+        for (enchant in value.enchants) {
+            val key = try {
+                NamespacedKey.fromString(enchant.key)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+            val resolved = key?.let { Enchantment.getByKey(it) }
+            if (resolved == null) {
+                return ConsoleMessages.replayContainerItemEnchantInvalid(enchant.key)
+            }
+        }
+        return null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyItemMeta(stack: ItemStack, meta: com.woxloi.serverreplay.replay.model.ReplayContainerItemMeta?) {
+        val value = meta?.takeUnless { it.isEmpty() } ?: return
+        val itemMeta = stack.itemMeta ?: return
+        value.displayName?.let { itemMeta.setDisplayName(it) }
+        if (value.lore.isNotEmpty()) itemMeta.lore = value.lore.toList()
+        value.customModelData?.let { itemMeta.setCustomModelData(it) }
+        if (itemMeta is Damageable) {
+            value.damage?.let { itemMeta.damage = it }
+        }
+        if (itemMeta is Repairable) {
+            value.repairCost?.let { itemMeta.repairCost = it }
+        }
+        itemMeta.isUnbreakable = value.unbreakable
+        if (value.itemFlags.isNotEmpty()) {
+            itemMeta.addItemFlags(*value.itemFlags.mapNotNull { flagName ->
+                try {
+                    ItemFlag.valueOf(flagName)
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            }.toTypedArray())
+        }
+        if (value.enchants.isNotEmpty()) {
+            value.enchants.forEach { enchant ->
+                val key = try {
+                    NamespacedKey.fromString(enchant.key)
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+                val bukkitEnchant = key?.let { Enchantment.getByKey(it) }
+                if (bukkitEnchant != null) {
+                    itemMeta.addEnchant(bukkitEnchant, enchant.level, true)
+                }
+            }
+        }
+        stack.itemMeta = itemMeta
+    }
 
     private fun rollbackContainers(writes: List<PendingContainerWrite>) {
         for (write in writes.asReversed()) {

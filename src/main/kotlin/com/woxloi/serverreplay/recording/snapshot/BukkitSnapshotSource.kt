@@ -142,7 +142,8 @@ class BukkitSnapshotSource(
                     if (totalItems + items.size >= ContainerSnapshot.MAX_ITEMS_PER_SNAPSHOT) {
                         return@forEachIndexed
                     }
-                    items += ContainerItemSnapshot(slot, item.type.name, item.amount)
+                    val meta = BukkitContainerItemMetaCapture.capture(item)
+                    items += ContainerItemSnapshot(slot, item.type.name, item.amount, meta)
                 }
             } catch (_: RuntimeException) {
                 continue

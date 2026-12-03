@@ -3,6 +3,7 @@
 package com.woxloi.serverreplay.recording.session
 
 import com.woxloi.serverreplay.recording.movement.PlayerMoveThrottle
+import com.woxloi.serverreplay.recording.snapshot.BukkitContainerItemMetaCapture
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
 import com.woxloi.serverreplay.core.message.ConsoleMessages
@@ -236,7 +237,8 @@ class RecordingListener(
             if (!material.isItem) continue
             val amount = stack.amount
             if (amount !in 1..ContainerItemSnapshot.MAX_AMOUNT) continue
-            items += ContainerItemSnapshot(slot, material.name, amount)
+            val meta = BukkitContainerItemMetaCapture.capture(stack)
+            items += ContainerItemSnapshot(slot, material.name, amount, meta)
         }
         return items
     }
