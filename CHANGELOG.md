@@ -166,6 +166,10 @@
 - `RecordingListener.onEntityMove`：Paper `EntityMoveEvent` を opt-in で接続し、プレイヤーを除外して UUID 単位の共通ゲートで間引き、Bukkit 値を変換して記録。不正値は日本語コンソール警告へ落とす。
 - エンティティ連続移動のテスト 9 件を追加。専用実行 49 件、全体ビルド 504 件、0 failures / 0 errors / 0 skipped。実サーバー発火と実ワールド適用は未検証。
 - `docs/PHASE2_ENTITY_PLAYBACK_DESIGN.md` / `docs/RECORDING_FORMAT.md` / `docs/ROADMAP.md`：エンティティ連続移動の記録形式、設定、間引き、補間、上限、検証結果と未検証範囲を記録。
+- `ContainerItemMetaSnapshot` / `ContainerItemEnchantmentSnapshot`：コンテナアイテムの公開 API 由来 ItemMeta 第一段（表示名 / Lore / customModelData / damage / repairCost / unbreakable / itemFlags / enchants）を検証付き不変モデルで追加。制御文字、上限超過、重複、順序不正、未知形式は fail-closed で拒否。
+- `RecordingSnapshot` / `EventRecorder` / `ReplayStateProjector`：`SNAPSHOT` と `CONTAINER_CHANGE` のコンテナアイテム meta を平坦な `meta.*` フィールドとして往復。未知の `meta.*` キー、count 不一致、不正値は拒否し、meta なしの旧レコードは現行どおり読める。
+- `BukkitContainerItemMetaCapture` / `BukkitReplayPlaybackTarget`：記録境界で限定 ItemMeta を抽出し、再生時は適用前に検証。未知 enchant / flag や不正 meta はコンテナ書き込み全体を失敗として rollback する。legacy displayName/lore 呼び出しは Bukkit adapter の該当箇所に限定して `@Suppress("DEPRECATION")` を付与。
+- コンテナアイテム meta のサーバー不要テストを追加。専用実行（`ContainerItemMetaSnapshotTest` / `RecordingSnapshotFieldsTest` / `EventRecorderTest` / `ReplayContainerPlaybackPlannerTest` / `ReplayContainerChangePlaybackPlannerTest`）と全体ビルド 519 件、0 failures / 0 errors / 0 skipped。実 Paper / Bukkit mock での meta 取得・適用、E2E、フル統合スイート、in-game コマンド、実サーバー CI、サポートティア、一般提供は未検証。
 
 ### Fixed
 
@@ -177,5 +181,5 @@
 ### Not implemented
 
 - Zstandard 圧縮の自動化・記録フロー接続、SQLite インデックスの自動再構築・記録フロー／`/sr` コマンド／UI 接続・圧縮済み `.srr.zst` のインデックス化、共有ストレージのネットワーク転送／認証／暗号化／自動同期／記録フロー／コマンド／UI 接続（固定一覧の作成・検証・上書きしない取り込みコアは追加済み）、認証付き改ざん検証（簡易 SHA-256 マニフェストと固定一覧の検証は追加済み）。
-- 全ワールド再構築、実サーバー上での `PlayerMoveEvent` / `EntityMoveEvent` 発火／補間姿勢の実ワールド適用（プレイヤー／エンティティ移動の記録・時刻補間・opt-in 設定・間引きリスナーは追加済み）、エンティティ AI / NBT / 生成・削除イベント、チャット整形・チャンネル・完全な NBT、完全なインベントリ履歴、看板の装飾・裏面、デバッガーの UI 接続とタイムトラベル操作、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API の拡張領域、マルチサーバー同期と共有ストレージ（サーバー ID 検証、記録レイアウト解決、共有ディレクトリ経由の固定一覧作成・検証・上書きしない取り込みコアは追加済み）。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢・局所地形・チャット・コンテナ・看板・コンテナ操作イベント・デバッガーコアと `/sr debug`・カメラ／シネマティック／エクスポートコア・`/sr export`・解析／検索コアと `/sr stats` / `/sr search`、Developer API コアとプラグイン接続のサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
+- 全ワールド再構築、実サーバー上での `PlayerMoveEvent` / `EntityMoveEvent` 発火／補間姿勢の実ワールド適用（プレイヤー／エンティティ移動の記録・時刻補間・opt-in 設定・間引きリスナーは追加済み）、エンティティ AI / NBT / 生成・削除イベント、チャット整形・チャンネル・完全な NBT（コンテナアイテムの限定 ItemMeta 第一段は追加済み）、完全なインベントリ履歴、看板の装飾・裏面、デバッガーの UI 接続とタイムトラベル操作、解析／検索の UI 接続、コンバットイベントの実記録、エンティティ統計、カメラ UI 接続、実カメラ、レンダリング、動画・画像出力、比較、インポート、Developer API の拡張領域、マルチサーバー同期と共有ストレージ（サーバー ID 検証、記録レイアウト解決、共有ディレクトリ経由の固定一覧作成・検証・上書きしない取り込みコアは追加済み）。ブロックの Paper スモークと静的なプレイヤー／エンティティ姿勢・局所地形・チャット・コンテナ・看板・コンテナ操作イベント・デバッガーコアと `/sr debug`・カメラ／シネマティック／エクスポートコア・`/sr export`・解析／検索コアと `/sr stats` / `/sr search`、Developer API コアとプラグイン接続のサーバー不要テストは限定検証であり、一般提供やサポートティアを意味しない。
 - サーバー不要の記録→再生適用 全パイプラインテストも限定検証であり、実サーバー CI、ブラウザ E2E、フル統合スイート、in-game コマンド、複数バージョン／実装のサポート、一般提供を意味しない。
