@@ -232,6 +232,8 @@ class EventRecorder(private val session: RecordingSession) {
         const val FIELD_ITEM_META_ENCHANTS = "meta.enchants"
         const val FIELD_ITEM_META_ENCHANT_KEY = "key"
         const val FIELD_ITEM_META_ENCHANT_LEVEL = "level"
+        const val FIELD_ITEM_META_STORED_ENCHANT_COUNT = "meta.stored_enchant_count"
+        const val FIELD_ITEM_META_STORED_ENCHANTS = "meta.stored_enchants"
 
         const val MAX_NAME_LENGTH = 64
         const val MAX_WORLD_LENGTH = 64
@@ -291,6 +293,14 @@ class EventRecorder(private val session: RecordingSession) {
                 fields[itemPrefix + FIELD_ITEM_META_ENCHANT_COUNT] = value.enchants.size.toString()
                 value.enchants.forEachIndexed { index, enchant ->
                     val enchantPrefix = "$itemPrefix$FIELD_ITEM_META_ENCHANTS[$index]."
+                    fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_KEY] = enchant.key
+                    fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
+                }
+            }
+            if (value.storedEnchants.isNotEmpty()) {
+                fields[itemPrefix + FIELD_ITEM_META_STORED_ENCHANT_COUNT] = value.storedEnchants.size.toString()
+                value.storedEnchants.forEachIndexed { index, enchant ->
+                    val enchantPrefix = "$itemPrefix$FIELD_ITEM_META_STORED_ENCHANTS[$index]."
                     fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_KEY] = enchant.key
                     fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
                 }

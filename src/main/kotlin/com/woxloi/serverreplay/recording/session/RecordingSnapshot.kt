@@ -199,6 +199,8 @@ data class RecordingSnapshot(
         private const val FIELD_CONTAINER_ITEM_META_ENCHANTS = "meta.enchants"
         private const val FIELD_CONTAINER_ITEM_META_ENCHANT_KEY = "key"
         private const val FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL = "level"
+        private const val FIELD_CONTAINER_ITEM_META_STORED_ENCHANT_COUNT = "meta.stored_enchant_count"
+        private const val FIELD_CONTAINER_ITEM_META_STORED_ENCHANTS = "meta.stored_enchants"
 
         private const val FIELD_SIGN_COUNT = "sign_count"
         private const val FIELD_SIGN_X = "x"
@@ -234,6 +236,14 @@ data class RecordingSnapshot(
                 fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_COUNT] = value.enchants.size.toString()
                 value.enchants.forEachIndexed { index, enchant ->
                     val enchantPrefix = "$itemPrefix$FIELD_CONTAINER_ITEM_META_ENCHANTS[$index]."
+                    fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_KEY] = enchant.key
+                    fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
+                }
+            }
+            if (value.storedEnchants.isNotEmpty()) {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_STORED_ENCHANT_COUNT] = value.storedEnchants.size.toString()
+                value.storedEnchants.forEachIndexed { index, enchant ->
+                    val enchantPrefix = "$itemPrefix$FIELD_CONTAINER_ITEM_META_STORED_ENCHANTS[$index]."
                     fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_KEY] = enchant.key
                     fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
                 }
@@ -325,6 +335,30 @@ data class RecordingSnapshot(
                 throw IllegalArgumentException("コンテナアイテムのエンチャント数と実際の内容が一致しません。")
             }
 
+            val storedEnchantCount = readOptionalMetaCount(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_STORED_ENCHANT_COUNT,
+                "格納エンチャント数", ContainerItemMetaSnapshot.MAX_STORED_ENCHANTS,
+            )
+            val storedEnchants = ArrayList<ContainerItemEnchantmentSnapshot>(storedEnchantCount)
+            repeat(storedEnchantCount) { index ->
+                val enchantPrefix = "$itemPrefix$FIELD_CONTAINER_ITEM_META_STORED_ENCHANTS[$index]."
+                val keyKey = enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_KEY
+                val levelKey = enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL
+                val enchantKey = fields[keyKey]
+                    ?: throw IllegalArgumentException("コンテナアイテムの格納エンチャント情報が不足しています: $keyKey")
+                val levelText = fields[levelKey]
+                    ?: throw IllegalArgumentException("コンテナアイテムの格納エンチャント情報が不足しています: $levelKey")
+                recognized += keyKey
+                recognized += levelKey
+                val level = levelText.toIntOrNull()
+                    ?: throw IllegalArgumentException("コンテナアイテムの格納エンチャントレベルが不正です: $levelKey")
+                storedEnchants += ContainerItemEnchantmentSnapshot(enchantKey, level)
+            }
+            val storedEnchantExtra = "$itemPrefix$FIELD_CONTAINER_ITEM_META_STORED_ENCHANTS[$storedEnchantCount].key"
+            if (fields.containsKey(storedEnchantExtra)) {
+                throw IllegalArgumentException("コンテナアイテムの格納エンチャント数と実際の内容が一致しません。")
+            }
+
             val unknown = metaKeys.firstOrNull { it !in recognized }
             if (unknown != null) {
                 throw IllegalArgumentException("コンテナアイテムのメタデータに未知のキーがあります: $unknown")
@@ -339,6 +373,7 @@ data class RecordingSnapshot(
                 unbreakable = unbreakable,
                 itemFlags = itemFlags.toList(),
                 enchants = enchants.toList(),
+                storedEnchants = storedEnchants.toList(),
             )
             return meta.takeUnless { it.isEmpty() }
         }

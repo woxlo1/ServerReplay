@@ -1,10 +1,8 @@
 package com.woxloi.serverreplay.recording.snapshot
 
-import org.bukkit.NamespacedKey
-import org.bukkit.enchantments.Enchantment
-import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.Damageable
+import org.bukkit.inventory.meta.EnchantmentStorageMeta
 import org.bukkit.inventory.meta.Repairable
 
 /** Bukkit ItemStack から公開 API 由来の限定メタデータを抽出する。 */
@@ -21,11 +19,16 @@ internal object BukkitContainerItemMetaCapture {
         val unbreakable = meta.isUnbreakable
         val itemFlags = meta.itemFlags.map { it.name }.sorted()
         val enchants = meta.enchants.entries
-            .mapNotNull { (enchant, level) ->
-                val key = enchant.key.toString()
-                ContainerItemEnchantmentSnapshot(key, level)
+            .map { (enchant, level) ->
+                ContainerItemEnchantmentSnapshot(enchant.key.toString(), level)
             }
             .sortedBy { it.key }
+        val storedEnchants = (meta as? EnchantmentStorageMeta)?.storedEnchants?.entries
+            ?.map { (enchant, level) ->
+                ContainerItemEnchantmentSnapshot(enchant.key.toString(), level)
+            }
+            ?.sortedBy { it.key }
+            ?: emptyList()
 
         val snapshot = ContainerItemMetaSnapshot(
             displayName = displayName,
@@ -36,6 +39,7 @@ internal object BukkitContainerItemMetaCapture {
             unbreakable = unbreakable,
             itemFlags = itemFlags,
             enchants = enchants,
+            storedEnchants = storedEnchants,
         )
         return snapshot.takeUnless { it.isEmpty() }
     }

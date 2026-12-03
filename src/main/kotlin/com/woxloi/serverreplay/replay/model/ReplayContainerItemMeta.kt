@@ -12,6 +12,7 @@ data class ReplayContainerItemMeta(
     val unbreakable: Boolean = false,
     val itemFlags: List<String> = emptyList(),
     val enchants: List<ReplayContainerItemEnchantment> = emptyList(),
+    val storedEnchants: List<ReplayContainerItemEnchantment> = emptyList(),
 ) {
     init {
         // Recording 側と同じ検証ルールを再利用して、投影/読込境界で fail-closed にする。
@@ -24,6 +25,7 @@ data class ReplayContainerItemMeta(
             unbreakable = unbreakable,
             itemFlags = itemFlags,
             enchants = enchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
+            storedEnchants = storedEnchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
         )
     }
 
@@ -35,7 +37,8 @@ data class ReplayContainerItemMeta(
             repairCost == null &&
             !unbreakable &&
             itemFlags.isEmpty() &&
-            enchants.isEmpty()
+            enchants.isEmpty() &&
+            storedEnchants.isEmpty()
 
     fun toSnapshot(): ContainerItemMetaSnapshot = ContainerItemMetaSnapshot(
         displayName = displayName,
@@ -46,6 +49,7 @@ data class ReplayContainerItemMeta(
         unbreakable = unbreakable,
         itemFlags = itemFlags.toList(),
         enchants = enchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
+        storedEnchants = storedEnchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
     )
 
     companion object {
@@ -59,6 +63,7 @@ data class ReplayContainerItemMeta(
                 unbreakable = snapshot.unbreakable,
                 itemFlags = snapshot.itemFlags.toList(),
                 enchants = snapshot.enchants.map { ReplayContainerItemEnchantment(it.key, it.level) },
+                storedEnchants = snapshot.storedEnchants.map { ReplayContainerItemEnchantment(it.key, it.level) },
             )
     }
 }

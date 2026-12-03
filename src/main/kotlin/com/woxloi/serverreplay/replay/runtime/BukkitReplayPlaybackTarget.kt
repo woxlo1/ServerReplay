@@ -34,6 +34,7 @@ import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.Damageable
+import org.bukkit.inventory.meta.EnchantmentStorageMeta
 import org.bukkit.inventory.meta.Repairable
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -398,7 +399,11 @@ class BukkitReplayPlaybackTarget(
                 container.state.inventory.clear()
                 for (item in container.items) {
                     val stack = ItemStack(item.material, item.amount)
-                    applyItemMeta(stack, item.meta)
+                    val metaFailure = applyItemMeta(stack, item.meta)
+                    if (metaFailure != null) {
+                        rollbackContainers(written)
+                        return ReplayPlaybackResult.Failure(metaFailure)
+                    }
                     container.state.inventory.setItem(item.slot, stack)
                 }
                 container.state.update()
@@ -683,13 +688,27 @@ class BukkitReplayPlaybackTarget(
                 return ConsoleMessages.replayContainerItemEnchantInvalid(enchant.key)
             }
         }
+        for (enchant in value.storedEnchants) {
+            val key = try {
+                NamespacedKey.fromString(enchant.key)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+            val resolved = key?.let { Enchantment.getByKey(it) }
+            if (resolved == null) {
+                return ConsoleMessages.replayContainerItemEnchantInvalid(enchant.key)
+            }
+        }
         return null
     }
 
     @Suppress("DEPRECATION")
-    private fun applyItemMeta(stack: ItemStack, meta: com.woxloi.serverreplay.replay.model.ReplayContainerItemMeta?) {
-        val value = meta?.takeUnless { it.isEmpty() } ?: return
-        val itemMeta = stack.itemMeta ?: return
+    private fun applyItemMeta(
+        stack: ItemStack,
+        meta: com.woxloi.serverreplay.replay.model.ReplayContainerItemMeta?,
+    ): String? {
+        val value = meta?.takeUnless { it.isEmpty() } ?: return null
+        val itemMeta = stack.itemMeta ?: return null
         value.displayName?.let { itemMeta.setDisplayName(it) }
         if (value.lore.isNotEmpty()) itemMeta.lore = value.lore.toList()
         value.customModelData?.let { itemMeta.setCustomModelData(it) }
@@ -722,7 +741,24 @@ class BukkitReplayPlaybackTarget(
                 }
             }
         }
+        if (value.storedEnchants.isNotEmpty()) {
+            if (itemMeta !is EnchantmentStorageMeta) {
+                return ConsoleMessages.replayContainerItemMetaInvalid("格納エンチャントはこのアイテムに適用できません")
+            }
+            value.storedEnchants.forEach { enchant ->
+                val key = try {
+                    NamespacedKey.fromString(enchant.key)
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+                val bukkitEnchant = key?.let { Enchantment.getByKey(it) }
+                if (bukkitEnchant != null) {
+                    itemMeta.addStoredEnchant(bukkitEnchant, enchant.level, true)
+                }
+            }
+        }
         stack.itemMeta = itemMeta
+        return null
     }
 
     private fun rollbackContainers(writes: List<PendingContainerWrite>) {

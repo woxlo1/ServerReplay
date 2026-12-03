@@ -15,6 +15,7 @@ data class ContainerItemMetaSnapshot(
     val unbreakable: Boolean = false,
     val itemFlags: List<String> = emptyList(),
     val enchants: List<ContainerItemEnchantmentSnapshot> = emptyList(),
+    val storedEnchants: List<ContainerItemEnchantmentSnapshot> = emptyList(),
 ) {
     init {
         displayName?.let { requireValidText(it, "表示名", MAX_DISPLAY_NAME_LENGTH) }
@@ -35,6 +36,15 @@ data class ContainerItemMetaSnapshot(
         require(enchants.size <= MAX_ENCHANTS) { "アイテムエンチャント数が上限を超えています: ${enchants.size}" }
         require(enchants.map { it.key }.toSet().size == enchants.size) { "アイテムエンチャントが重複しています。" }
         require(enchants == enchants.sortedBy { it.key }) { "アイテムエンチャントの順序が不正です。" }
+        require(storedEnchants.size <= MAX_STORED_ENCHANTS) {
+            "アイテム格納エンチャント数が上限を超えています: ${storedEnchants.size}"
+        }
+        require(storedEnchants.map { it.key }.toSet().size == storedEnchants.size) {
+            "アイテム格納エンチャントが重複しています。"
+        }
+        require(storedEnchants == storedEnchants.sortedBy { it.key }) {
+            "アイテム格納エンチャントの順序が不正です。"
+        }
         require(totalTextLength() <= MAX_TOTAL_TEXT_LENGTH) {
             "アイテムメタデータの文字数が上限を超えています: ${totalTextLength()}"
         }
@@ -48,12 +58,14 @@ data class ContainerItemMetaSnapshot(
             repairCost == null &&
             !unbreakable &&
             itemFlags.isEmpty() &&
-            enchants.isEmpty()
+            enchants.isEmpty() &&
+            storedEnchants.isEmpty()
 
     private fun totalTextLength(): Int {
         var total = displayName?.length ?: 0
         for (line in lore) total += line.length
         for (enchant in enchants) total += enchant.key.length
+        for (enchant in storedEnchants) total += enchant.key.length
         for (flag in itemFlags) total += flag.length
         return total
     }
@@ -69,6 +81,7 @@ data class ContainerItemMetaSnapshot(
         const val MAX_ITEM_FLAGS = 16
         const val MAX_ITEM_FLAG_LENGTH = 64
         const val MAX_ENCHANTS = 16
+        const val MAX_STORED_ENCHANTS = 16
         const val MAX_TOTAL_TEXT_LENGTH = 4096
 
         private val CONTROL_CHAR_REGEX = Regex("[\\p{Cntrl}]")
