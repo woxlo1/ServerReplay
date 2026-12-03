@@ -96,6 +96,8 @@ class EventRecorderTest {
             tooltipStyle = "minecraft:my_style",
             itemModel = "minecraft:custom_model",
             maxDamage = 250,
+            glider = true,
+            enchantable = 15,
         )
 
         recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, listOf(ContainerItemSnapshot(0, "ENCHANTED_BOOK", 1, meta)))
@@ -117,6 +119,8 @@ class EventRecorderTest {
         assertEquals("minecraft:my_style", event.fields["items[0].meta.tooltip_style"])
         assertEquals("minecraft:custom_model", event.fields["items[0].meta.item_model"])
         assertEquals("250", event.fields["items[0].meta.max_damage"])
+        assertEquals("true", event.fields["items[0].meta.glider"])
+        assertEquals("15", event.fields["items[0].meta.enchantable"])
     }
 
     @Test

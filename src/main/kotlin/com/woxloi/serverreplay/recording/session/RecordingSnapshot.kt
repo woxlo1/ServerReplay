@@ -209,6 +209,8 @@ data class RecordingSnapshot(
         private const val FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE = "meta.tooltip_style"
         private const val FIELD_CONTAINER_ITEM_META_ITEM_MODEL = "meta.item_model"
         private const val FIELD_CONTAINER_ITEM_META_MAX_DAMAGE = "meta.max_damage"
+        private const val FIELD_CONTAINER_ITEM_META_GLIDER = "meta.glider"
+        private const val FIELD_CONTAINER_ITEM_META_ENCHANTABLE = "meta.enchantable"
 
         private const val FIELD_SIGN_COUNT = "sign_count"
         private const val FIELD_SIGN_X = "x"
@@ -279,6 +281,12 @@ data class RecordingSnapshot(
             }
             value.maxDamage?.let {
                 fields[itemPrefix + FIELD_CONTAINER_ITEM_META_MAX_DAMAGE] = it.toString()
+            }
+            if (value.glider) {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_GLIDER] = true.toString()
+            }
+            value.enchantable?.let {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANTABLE] = it.toString()
             }
         }
 
@@ -415,6 +423,12 @@ data class RecordingSnapshot(
             val maxDamage = readOptionalMetaInt(
                 fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_MAX_DAMAGE, "最大耐久値",
             )
+            val glider = readOptionalMetaBoolean(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_GLIDER, "グライダー",
+            ) ?: false
+            val enchantable = readOptionalMetaInt(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANTABLE, "エンチャント適性",
+            )
 
             val unknown = metaKeys.firstOrNull { it !in recognized }
             if (unknown != null) {
@@ -439,6 +453,8 @@ data class RecordingSnapshot(
                 tooltipStyle = tooltipStyle,
                 itemModel = itemModel,
                 maxDamage = maxDamage,
+                glider = glider,
+                enchantable = enchantable,
             )
             return meta.takeUnless { it.isEmpty() }
         }

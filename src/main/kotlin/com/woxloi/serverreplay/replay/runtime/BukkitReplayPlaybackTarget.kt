@@ -754,6 +754,8 @@ class BukkitReplayPlaybackTarget(
         if (itemMeta is Damageable) {
             itemMeta.setMaxDamage(value.maxDamage)
         }
+        itemMeta.isGlider = value.glider
+        itemMeta.setEnchantable(value.enchantable)
         if (value.itemFlags.isNotEmpty()) {
             itemMeta.addItemFlags(*value.itemFlags.mapNotNull { flagName ->
                 try {

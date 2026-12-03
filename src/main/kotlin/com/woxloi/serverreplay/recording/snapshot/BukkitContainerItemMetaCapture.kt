@@ -37,6 +37,8 @@ internal object BukkitContainerItemMetaCapture {
         val tooltipStyle = if (meta.hasTooltipStyle()) meta.tooltipStyle?.toString() else null
         val itemModel = if (meta.hasItemModel()) meta.itemModel?.toString() else null
         val maxDamage = (meta as? Damageable)?.takeIf { it.hasMaxDamage() }?.maxDamage
+        val glider = meta.isGlider
+        val enchantable = if (meta.hasEnchantable()) meta.enchantable else null
 
         val snapshot = ContainerItemMetaSnapshot(
             displayName = displayName,
@@ -56,6 +58,8 @@ internal object BukkitContainerItemMetaCapture {
             tooltipStyle = tooltipStyle,
             itemModel = itemModel,
             maxDamage = maxDamage,
+            glider = glider,
+            enchantable = enchantable,
         )
         return snapshot.takeUnless { it.isEmpty() }
     }
