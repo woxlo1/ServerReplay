@@ -185,15 +185,16 @@ ItemMeta はコンテナアイテムの追加キーとして記録する。キ�
   Paper 1.21 では deprecation 警告があるため、Bukkit adapter の該当呼び出し箇所に限定して
   `@Suppress("DEPRECATION")` を付ける。記録形式には plain string として保存する。
   Adventure Component のリッチ表現は第一段では扱わない。
-- **エンチャント表現**: `Enchantment.getKey().toString()` の `namespace:key` 文字列で記録する。
+- **エンチャント表現**: 通常エンチャントと格納エンチャント（エンチャント本の `EnchantmentStorageMeta`）は、
+  どちらも `Enchantment.getKey().toString()` の `namespace:key` 文字列で記録する。
   読込/投影時は `NamespacedKey` 形式（小文字英数字/`._-/`、`:` 区切り）として検証する。
   適用時は `Enchantment.getByKey` で解決できるものだけを適用し、解決できない場合は fail-closed で拒否する。
 - **未知 meta キーの扱い**: fail-closed。既知の `meta.*` キー以外は記録境界・読込・投影で拒否する。
 - **記録/検証失敗の粒度**: 不正な item meta は黙って捨てない。記録境界ではそのコンテナ要約/変更イベントの記録を拒否し、
   読込・投影・planner では対象コンテナ/変更イベント全体を拒否する（部分適用なし）。
 - **第一段の採用フィールド**: `displayName`, `lore`, `customModelData`, `damage`, `repairCost`,
-  `unbreakable`, `itemFlags`, `enchants`。すべて任意。meta が空の場合は既存どおり plain `ItemStack(material, amount)`。
-- **サイズ上限（第一段）**: 表示名 128 文字、Lore 32 行・各 128 文字、エンチャント 16 件、ItemFlag 16 件、
+  `unbreakable`, `itemFlags`, `enchants`, `storedEnchants`。すべて任意。meta が空の場合は既存どおり plain `ItemStack(material, amount)`。
+- **サイズ上限（第一段）**: 表示名 128 文字、Lore 32 行・各 128 文字、エンチャント 16 件、格納エンチャント 16 件、ItemFlag 16 件、
   enchantment level 1..255、damage 0..32767、repairCost 0..65535、customModelData は signed 32-bit int、
   1 アイテムあたり meta 総文字数 4096 文字。
 
@@ -216,19 +217,19 @@ ItemMeta はコンテナアイテムの追加キーとして記録する。キ�
 
 コンテナアイテム ItemMeta 第一段の初期実装スライスとして、以下を実装した。
 
-- `ContainerItemMetaSnapshot` / `ContainerItemEnchantmentSnapshot` で公開 API 由来の限定 meta を検証。
+- `ContainerItemMetaSnapshot` / `ContainerItemEnchantmentSnapshot` で公開 API 由来の限定 meta（通常エンチャントと格納エンチャントを含む）を検証。
 - `ContainerItemSnapshot` / `ReplayContainerItem` に任意 `meta` を追加し、空 meta は省略。
 - `RecordingSnapshot` / `EventRecorder` / `ReplayStateProjector` で `SNAPSHOT` と `CONTAINER_CHANGE` の meta を平坦フィールドとして往復。未知の `meta.*` キー、count 不一致、不正値は fail-closed で拒否。
-- `BukkitContainerItemMetaCapture` で記録境界の限定 ItemMeta 抽出を追加。
-- `BukkitReplayPlaybackTarget` で item meta を事前検証し、未知 enchant / flag や適用失敗はコンテナ書き込み全体を失敗として rollback。
+- `BukkitContainerItemMetaCapture` で記録境界の限定 ItemMeta 抽出を追加（`EnchantmentStorageMeta` の格納エンチャントを含む）。
+- `BukkitReplayPlaybackTarget` で item meta を事前検証し、未知 enchant / flag、格納エンチャント非対応 meta、適用失敗はコンテナ書き込み全体を失敗として rollback。
 - `ConsoleMessages` に meta 不正時の日本語メッセージを追加。
-- `docs/RECORDING_FORMAT.md` に `SNAPSHOT` / `CONTAINER_CHANGE` の meta フィールドを追記。
+- `docs/RECORDING_FORMAT.md` に `SNAPSHOT` / `CONTAINER_CHANGE` の meta フィールド（格納エンチャントを含む）を追記。
 
 サーバー不要テストとビルドは ASCII junction
 `C:\Users\satos\AppData\Local\Temp\opencode\sr-ascii` 経由で実行した。
 
 - `.\gradlew.bat test --rerun-tasks --tests 'com.woxloi.serverreplay.recording.snapshot.ContainerItemMetaSnapshotTest' --tests 'com.woxloi.serverreplay.recording.session.RecordingSnapshotFieldsTest' --tests 'com.woxloi.serverreplay.recording.session.EventRecorderTest' --tests 'com.woxloi.serverreplay.replay.playback.ReplayContainerPlaybackPlannerTest' --tests 'com.woxloi.serverreplay.replay.playback.ReplayContainerChangePlaybackPlannerTest' --console=plain --no-daemon` → `BUILD SUCCESSFUL`
-- `.\gradlew.bat clean build --console=plain --no-daemon` → `BUILD SUCCESSFUL`（XML 76 files / 519 tests / 0 failures / 0 errors / 0 skipped）
+- `.\gradlew.bat clean build --console=plain --no-daemon` → `BUILD SUCCESSFUL`（XML 76 files / 520 tests / 0 failures / 0 errors / 0 skipped）
 - `git diff --check` → exit 0
 
 実 Paper サーバー、Bukkit mock、ブラウザ、E2E、フル統合スイート、in-game コマンド、
