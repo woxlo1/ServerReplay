@@ -412,6 +412,8 @@ class RecordingSnapshotFieldsTest {
             itemFlags = listOf("HIDE_ATTRIBUTES"),
             enchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:sharpness", 5)),
             storedEnchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:mending", 1)),
+            hideTooltip = true,
+            enchantmentGlintOverride = false,
         )
         val snapshot = RecordingSnapshot(
             10L, "world", 0L, false, false, emptyList(), emptyList(), emptyList(),
@@ -424,6 +426,8 @@ class RecordingSnapshotFieldsTest {
         assertEquals("minecraft:sharpness", fields["containers[0].items[0].meta.enchants[0].key"])
         assertEquals("minecraft:mending", fields["containers[0].items[0].meta.stored_enchants[0].key"])
         assertEquals("1", fields["containers[0].items[0].meta.stored_enchants[0].level"])
+        assertEquals("true", fields["containers[0].items[0].meta.hide_tooltip"])
+        assertEquals("false", fields["containers[0].items[0].meta.enchantment_glint_override"])
         assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
     }
 

@@ -29,6 +29,8 @@ class ContainerItemMetaSnapshotTest {
                 ContainerItemEnchantmentSnapshot("minecraft:sharpness", 5),
                 ContainerItemEnchantmentSnapshot("minecraft:unbreaking", 3),
             ),
+            hideTooltip = true,
+            enchantmentGlintOverride = true,
         )
         assertEquals("名前", meta.displayName)
         assertEquals(listOf("1行目", "2行目"), meta.lore)
@@ -38,6 +40,8 @@ class ContainerItemMetaSnapshotTest {
         assertTrue(meta.unbreakable)
         assertEquals(listOf("HIDE_ATTRIBUTES", "HIDE_ENCHANTS"), meta.itemFlags)
         assertEquals(2, meta.enchants.size)
+        assertTrue(meta.hideTooltip)
+        assertEquals(true, meta.enchantmentGlintOverride)
     }
 
     @Test
