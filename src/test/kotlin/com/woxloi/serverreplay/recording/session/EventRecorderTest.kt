@@ -1,5 +1,7 @@
 package com.woxloi.serverreplay.recording.session
 
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemEnchantmentSnapshot
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemMetaSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,6 +76,28 @@ class EventRecorderTest {
         assertEquals("4", event.fields["items[0].amount"])
         assertEquals("DIAMOND_SWORD", event.fields["items[1].material"])
         assertEquals(42L, event.timestampNanos)
+    }
+
+    @Test
+    fun `コンテナ変更はアイテムメタデータを記録する`() {
+        val session = startedSession(RecordingBuffer(8))
+        val recorder = EventRecorder(session)
+        val meta = ContainerItemMetaSnapshot(
+            displayName = "名前",
+            lore = listOf("説明"),
+            customModelData = 3,
+            enchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:sharpness", 2)),
+        )
+
+        recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, listOf(ContainerItemSnapshot(0, "DIAMOND_SWORD", 1, meta)))
+
+        val event = session.drain(10).single()
+        assertEquals("名前", event.fields["items[0].meta.name"])
+        assertEquals("1", event.fields["items[0].meta.lore_count"])
+        assertEquals("説明", event.fields["items[0].meta.lore[0]"])
+        assertEquals("3", event.fields["items[0].meta.custom_model_data"])
+        assertEquals("minecraft:sharpness", event.fields["items[0].meta.enchants[0].key"])
+        assertEquals("2", event.fields["items[0].meta.enchants[0].level"])
     }
 
     @Test

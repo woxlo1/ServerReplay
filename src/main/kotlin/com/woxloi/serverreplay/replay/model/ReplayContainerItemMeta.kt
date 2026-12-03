@@ -1,0 +1,77 @@
+package com.woxloi.serverreplay.replay.model
+
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemMetaSnapshot
+
+/** 再生側で扱うコンテナアイテムの不変メタデータ。 */
+data class ReplayContainerItemMeta(
+    val displayName: String? = null,
+    val lore: List<String> = emptyList(),
+    val customModelData: Int? = null,
+    val damage: Int? = null,
+    val repairCost: Int? = null,
+    val unbreakable: Boolean = false,
+    val itemFlags: List<String> = emptyList(),
+    val enchants: List<ReplayContainerItemEnchantment> = emptyList(),
+) {
+    init {
+        // Recording 側と同じ検証ルールを再利用して、投影/読込境界で fail-closed にする。
+        ContainerItemMetaSnapshot(
+            displayName = displayName,
+            lore = lore,
+            customModelData = customModelData,
+            damage = damage,
+            repairCost = repairCost,
+            unbreakable = unbreakable,
+            itemFlags = itemFlags,
+            enchants = enchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
+        )
+    }
+
+    fun isEmpty(): Boolean =
+        displayName == null &&
+            lore.isEmpty() &&
+            customModelData == null &&
+            damage == null &&
+            repairCost == null &&
+            !unbreakable &&
+            itemFlags.isEmpty() &&
+            enchants.isEmpty()
+
+    fun toSnapshot(): ContainerItemMetaSnapshot = ContainerItemMetaSnapshot(
+        displayName = displayName,
+        lore = lore.toList(),
+        customModelData = customModelData,
+        damage = damage,
+        repairCost = repairCost,
+        unbreakable = unbreakable,
+        itemFlags = itemFlags.toList(),
+        enchants = enchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
+    )
+
+    companion object {
+        fun fromSnapshot(snapshot: ContainerItemMetaSnapshot): ReplayContainerItemMeta =
+            ReplayContainerItemMeta(
+                displayName = snapshot.displayName,
+                lore = snapshot.lore.toList(),
+                customModelData = snapshot.customModelData,
+                damage = snapshot.damage,
+                repairCost = snapshot.repairCost,
+                unbreakable = snapshot.unbreakable,
+                itemFlags = snapshot.itemFlags.toList(),
+                enchants = snapshot.enchants.map { ReplayContainerItemEnchantment(it.key, it.level) },
+            )
+    }
+}
+
+/** 再生側で扱うコンテナアイテムのエンチャント。 */
+data class ReplayContainerItemEnchantment(
+    val key: String,
+    val level: Int,
+) {
+    init {
+        ContainerItemEnchantmentSnapshot(key, level)
+    }
+}
+
+private typealias ContainerItemEnchantmentSnapshot =
+    com.woxloi.serverreplay.recording.snapshot.ContainerItemEnchantmentSnapshot
