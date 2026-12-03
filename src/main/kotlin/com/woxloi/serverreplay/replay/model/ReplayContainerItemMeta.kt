@@ -15,6 +15,10 @@ data class ReplayContainerItemMeta(
     val storedEnchants: List<ReplayContainerItemEnchantment> = emptyList(),
     val hideTooltip: Boolean = false,
     val enchantmentGlintOverride: Boolean? = null,
+    val fireResistant: Boolean = false,
+    val maxStackSize: Int? = null,
+    val rarity: String? = null,
+    val tooltipStyle: String? = null,
 ) {
     init {
         // Recording 側と同じ検証ルールを再利用して、投影/読込境界で fail-closed にする。
@@ -30,6 +34,10 @@ data class ReplayContainerItemMeta(
             storedEnchants = storedEnchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
             hideTooltip = hideTooltip,
             enchantmentGlintOverride = enchantmentGlintOverride,
+            fireResistant = fireResistant,
+            maxStackSize = maxStackSize,
+            rarity = rarity,
+            tooltipStyle = tooltipStyle,
         )
     }
 
@@ -44,7 +52,11 @@ data class ReplayContainerItemMeta(
             enchants.isEmpty() &&
             storedEnchants.isEmpty() &&
             !hideTooltip &&
-            enchantmentGlintOverride == null
+            enchantmentGlintOverride == null &&
+            !fireResistant &&
+            maxStackSize == null &&
+            rarity == null &&
+            tooltipStyle == null
 
     fun toSnapshot(): ContainerItemMetaSnapshot = ContainerItemMetaSnapshot(
         displayName = displayName,
@@ -58,6 +70,10 @@ data class ReplayContainerItemMeta(
         storedEnchants = storedEnchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
         hideTooltip = hideTooltip,
         enchantmentGlintOverride = enchantmentGlintOverride,
+        fireResistant = fireResistant,
+        maxStackSize = maxStackSize,
+        rarity = rarity,
+        tooltipStyle = tooltipStyle,
     )
 
     companion object {
@@ -74,6 +90,10 @@ data class ReplayContainerItemMeta(
                 storedEnchants = snapshot.storedEnchants.map { ReplayContainerItemEnchantment(it.key, it.level) },
                 hideTooltip = snapshot.hideTooltip,
                 enchantmentGlintOverride = snapshot.enchantmentGlintOverride,
+                fireResistant = snapshot.fireResistant,
+                maxStackSize = snapshot.maxStackSize,
+                rarity = snapshot.rarity,
+                tooltipStyle = snapshot.tooltipStyle,
             )
     }
 }

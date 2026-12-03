@@ -343,6 +343,14 @@ object ReplayStateProjector {
         val enchantmentGlintOverride = readOptionalMetaBoolean(
             event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE, "エンチャント光沢上書き",
         )
+        val fireResistant = readOptionalMetaBoolean(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_FIRE_RESISTANT, "耐火フラグ",
+        ) ?: false
+        val maxStackSize = readOptionalMetaInt(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_MAX_STACK_SIZE, "最大スタック数",
+        )
+        val rarity = mark(itemPrefix + EventRecorder.FIELD_ITEM_META_RARITY)
+        val tooltipStyle = mark(itemPrefix + EventRecorder.FIELD_ITEM_META_TOOLTIP_STYLE)
 
         val unknown = metaKeys.firstOrNull { it !in recognized }
         if (unknown != null) {
@@ -361,6 +369,10 @@ object ReplayStateProjector {
             storedEnchants = storedEnchants.toList(),
             hideTooltip = hideTooltip,
             enchantmentGlintOverride = enchantmentGlintOverride,
+            fireResistant = fireResistant,
+            maxStackSize = maxStackSize,
+            rarity = rarity,
+            tooltipStyle = tooltipStyle,
         )
         return meta.takeUnless { it.isEmpty() }
     }
