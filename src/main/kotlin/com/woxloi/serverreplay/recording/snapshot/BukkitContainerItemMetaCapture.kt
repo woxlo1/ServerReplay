@@ -31,6 +31,10 @@ internal object BukkitContainerItemMetaCapture {
             ?: emptyList()
         val hideTooltip = meta.isHideTooltip
         val enchantmentGlintOverride = if (meta.hasEnchantmentGlintOverride()) meta.enchantmentGlintOverride else null
+        val fireResistant = meta.isFireResistant
+        val maxStackSize = if (meta.hasMaxStackSize()) meta.maxStackSize else null
+        val rarity = if (meta.hasRarity()) meta.rarity?.name else null
+        val tooltipStyle = if (meta.hasTooltipStyle()) meta.tooltipStyle?.toString() else null
 
         val snapshot = ContainerItemMetaSnapshot(
             displayName = displayName,
@@ -44,6 +48,10 @@ internal object BukkitContainerItemMetaCapture {
             storedEnchants = storedEnchants,
             hideTooltip = hideTooltip,
             enchantmentGlintOverride = enchantmentGlintOverride,
+            fireResistant = fireResistant,
+            maxStackSize = maxStackSize,
+            rarity = rarity,
+            tooltipStyle = tooltipStyle,
         )
         return snapshot.takeUnless { it.isEmpty() }
     }
