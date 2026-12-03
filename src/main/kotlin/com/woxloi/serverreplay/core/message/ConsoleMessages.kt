@@ -298,6 +298,15 @@ object ConsoleMessages {
     fun replayContainerMaterialNotItem(material: String): String =
         "記録されたアイテム種別はアイテムではありません: $material"
 
+    fun replayContainerItemMetaInvalid(reason: String): String =
+        "記録されたコンテナアイテムのメタデータが不正です: $reason"
+
+    fun replayContainerItemEnchantInvalid(key: String): String =
+        "記録されたコンテナアイテムのエンチャントが不正です: $key"
+
+    fun replayContainerItemFlagInvalid(flag: String): String =
+        "記録されたコンテナアイテムのフラグが不正です: $flag"
+
     fun replaySignTooMany(count: Int, max: Int): String =
         "看板が上限を超えています（件数: $count / 上限: $max）。"
 

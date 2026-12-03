@@ -1,5 +1,7 @@
 package com.woxloi.serverreplay.recording.session
 
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemEnchantmentSnapshot
+import com.woxloi.serverreplay.recording.snapshot.ContainerItemMetaSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerItemSnapshot
 import com.woxloi.serverreplay.recording.snapshot.ContainerSnapshot
 import com.woxloi.serverreplay.recording.snapshot.EntitySnapshot
@@ -124,6 +126,7 @@ data class RecordingSnapshot(
                     fields[itemPrefix + FIELD_CONTAINER_ITEM_SLOT] = item.slot.toString()
                     fields[itemPrefix + FIELD_CONTAINER_ITEM_MATERIAL] = item.material
                     fields[itemPrefix + FIELD_CONTAINER_ITEM_AMOUNT] = item.amount.toString()
+                    writeContainerItemMeta(fields, itemPrefix, item.meta)
                 }
             }
         }
@@ -183,6 +186,19 @@ data class RecordingSnapshot(
         private const val FIELD_CONTAINER_ITEM_SLOT = "slot"
         private const val FIELD_CONTAINER_ITEM_MATERIAL = "material"
         private const val FIELD_CONTAINER_ITEM_AMOUNT = "amount"
+        private const val FIELD_CONTAINER_ITEM_META_NAME = "meta.name"
+        private const val FIELD_CONTAINER_ITEM_META_LORE_COUNT = "meta.lore_count"
+        private const val FIELD_CONTAINER_ITEM_META_LORE = "meta.lore"
+        private const val FIELD_CONTAINER_ITEM_META_CUSTOM_MODEL_DATA = "meta.custom_model_data"
+        private const val FIELD_CONTAINER_ITEM_META_DAMAGE = "meta.damage"
+        private const val FIELD_CONTAINER_ITEM_META_REPAIR_COST = "meta.repair_cost"
+        private const val FIELD_CONTAINER_ITEM_META_UNBREAKABLE = "meta.unbreakable"
+        private const val FIELD_CONTAINER_ITEM_META_ITEM_FLAG_COUNT = "meta.item_flag_count"
+        private const val FIELD_CONTAINER_ITEM_META_ITEM_FLAGS = "meta.item_flags"
+        private const val FIELD_CONTAINER_ITEM_META_ENCHANT_COUNT = "meta.enchant_count"
+        private const val FIELD_CONTAINER_ITEM_META_ENCHANTS = "meta.enchants"
+        private const val FIELD_CONTAINER_ITEM_META_ENCHANT_KEY = "key"
+        private const val FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL = "level"
 
         private const val FIELD_SIGN_COUNT = "sign_count"
         private const val FIELD_SIGN_X = "x"
@@ -190,6 +206,181 @@ data class RecordingSnapshot(
         private const val FIELD_SIGN_Z = "z"
         private const val FIELD_SIGN_TYPE = "type"
         private const val FIELD_SIGN_LINE_COUNT = "line_count"
+
+        private fun writeContainerItemMeta(
+            fields: MutableMap<String, String>,
+            itemPrefix: String,
+            meta: ContainerItemMetaSnapshot?,
+        ) {
+            val value = meta?.takeUnless { it.isEmpty() } ?: return
+            value.displayName?.let { fields[itemPrefix + FIELD_CONTAINER_ITEM_META_NAME] = it }
+            if (value.lore.isNotEmpty()) {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_LORE_COUNT] = value.lore.size.toString()
+                value.lore.forEachIndexed { index, line ->
+                    fields["$itemPrefix$FIELD_CONTAINER_ITEM_META_LORE[$index]"] = line
+                }
+            }
+            value.customModelData?.let { fields[itemPrefix + FIELD_CONTAINER_ITEM_META_CUSTOM_MODEL_DATA] = it.toString() }
+            value.damage?.let { fields[itemPrefix + FIELD_CONTAINER_ITEM_META_DAMAGE] = it.toString() }
+            value.repairCost?.let { fields[itemPrefix + FIELD_CONTAINER_ITEM_META_REPAIR_COST] = it.toString() }
+            if (value.unbreakable) fields[itemPrefix + FIELD_CONTAINER_ITEM_META_UNBREAKABLE] = true.toString()
+            if (value.itemFlags.isNotEmpty()) {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ITEM_FLAG_COUNT] = value.itemFlags.size.toString()
+                value.itemFlags.forEachIndexed { index, flag ->
+                    fields["$itemPrefix$FIELD_CONTAINER_ITEM_META_ITEM_FLAGS[$index]"] = flag
+                }
+            }
+            if (value.enchants.isNotEmpty()) {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_COUNT] = value.enchants.size.toString()
+                value.enchants.forEachIndexed { index, enchant ->
+                    val enchantPrefix = "$itemPrefix$FIELD_CONTAINER_ITEM_META_ENCHANTS[$index]."
+                    fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_KEY] = enchant.key
+                    fields[enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
+                }
+            }
+        }
+
+        private fun readContainerItemMeta(
+            fields: Map<String, String>,
+            itemPrefix: String,
+        ): ContainerItemMetaSnapshot? {
+            val metaPrefix = "${itemPrefix}meta."
+            val metaKeys = fields.keys.filter { it.startsWith(metaPrefix) }
+            if (metaKeys.isEmpty()) return null
+
+            val recognized = HashSet<String>()
+
+            val displayName = fields[itemPrefix + FIELD_CONTAINER_ITEM_META_NAME]?.also {
+                recognized += itemPrefix + FIELD_CONTAINER_ITEM_META_NAME
+            }
+
+            val loreCount = readOptionalMetaCount(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_LORE_COUNT,
+                "Lore 行数", ContainerItemMetaSnapshot.MAX_LORE_LINES,
+            )
+            val lore = ArrayList<String>(loreCount)
+            repeat(loreCount) { index ->
+                val key = "$itemPrefix$FIELD_CONTAINER_ITEM_META_LORE[$index]"
+                val line = fields[key]
+                    ?: throw IllegalArgumentException("コンテナアイテムの Lore が不足しています: $key")
+                recognized += key
+                lore += line
+            }
+            val loreExtra = "$itemPrefix$FIELD_CONTAINER_ITEM_META_LORE[$loreCount]"
+            if (fields.containsKey(loreExtra)) {
+                throw IllegalArgumentException("コンテナアイテムの Lore 行数と実際の内容が一致しません。")
+            }
+
+            val customModelData = readOptionalMetaInt(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_CUSTOM_MODEL_DATA, "CustomModelData",
+            )
+            val damage = readOptionalMetaInt(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_DAMAGE, "ダメージ",
+            )
+            val repairCost = readOptionalMetaInt(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_REPAIR_COST, "修復コスト",
+            )
+            val unbreakable = readOptionalMetaBoolean(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_UNBREAKABLE, "不可壊フラグ",
+            ) ?: false
+
+            val flagCount = readOptionalMetaCount(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_ITEM_FLAG_COUNT,
+                "ItemFlag 数", ContainerItemMetaSnapshot.MAX_ITEM_FLAGS,
+            )
+            val itemFlags = ArrayList<String>(flagCount)
+            repeat(flagCount) { index ->
+                val key = "$itemPrefix$FIELD_CONTAINER_ITEM_META_ITEM_FLAGS[$index]"
+                val flag = fields[key]
+                    ?: throw IllegalArgumentException("コンテナアイテムの ItemFlag が不足しています: $key")
+                recognized += key
+                itemFlags += flag
+            }
+            val flagExtra = "$itemPrefix$FIELD_CONTAINER_ITEM_META_ITEM_FLAGS[$flagCount]"
+            if (fields.containsKey(flagExtra)) {
+                throw IllegalArgumentException("コンテナアイテムの ItemFlag 数と実際の内容が一致しません。")
+            }
+
+            val enchantCount = readOptionalMetaCount(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_COUNT,
+                "エンチャント数", ContainerItemMetaSnapshot.MAX_ENCHANTS,
+            )
+            val enchants = ArrayList<ContainerItemEnchantmentSnapshot>(enchantCount)
+            repeat(enchantCount) { index ->
+                val enchantPrefix = "$itemPrefix$FIELD_CONTAINER_ITEM_META_ENCHANTS[$index]."
+                val keyKey = enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_KEY
+                val levelKey = enchantPrefix + FIELD_CONTAINER_ITEM_META_ENCHANT_LEVEL
+                val enchantKey = fields[keyKey]
+                    ?: throw IllegalArgumentException("コンテナアイテムのエンチャント情報が不足しています: $keyKey")
+                val levelText = fields[levelKey]
+                    ?: throw IllegalArgumentException("コンテナアイテムのエンチャント情報が不足しています: $levelKey")
+                recognized += keyKey
+                recognized += levelKey
+                val level = levelText.toIntOrNull()
+                    ?: throw IllegalArgumentException("コンテナアイテムのエンチャントレベルが不正です: $levelKey")
+                enchants += ContainerItemEnchantmentSnapshot(enchantKey, level)
+            }
+            val enchantExtra = "$itemPrefix$FIELD_CONTAINER_ITEM_META_ENCHANTS[$enchantCount].key"
+            if (fields.containsKey(enchantExtra)) {
+                throw IllegalArgumentException("コンテナアイテムのエンチャント数と実際の内容が一致しません。")
+            }
+
+            val unknown = metaKeys.firstOrNull { it !in recognized }
+            if (unknown != null) {
+                throw IllegalArgumentException("コンテナアイテムのメタデータに未知のキーがあります: $unknown")
+            }
+
+            val meta = ContainerItemMetaSnapshot(
+                displayName = displayName,
+                lore = lore.toList(),
+                customModelData = customModelData,
+                damage = damage,
+                repairCost = repairCost,
+                unbreakable = unbreakable,
+                itemFlags = itemFlags.toList(),
+                enchants = enchants.toList(),
+            )
+            return meta.takeUnless { it.isEmpty() }
+        }
+
+        private fun readOptionalMetaCount(
+            fields: Map<String, String>,
+            recognized: MutableSet<String>,
+            key: String,
+            label: String,
+            max: Int,
+        ): Int {
+            val text = fields[key] ?: return 0
+            recognized += key
+            val count = text.toIntOrNull()
+                ?: throw IllegalArgumentException("コンテナアイテムの $label が不正です: $key")
+            require(count in 0..max) { "コンテナアイテムの $label が不正です: $count" }
+            return count
+        }
+
+        private fun readOptionalMetaInt(
+            fields: Map<String, String>,
+            recognized: MutableSet<String>,
+            key: String,
+            label: String,
+        ): Int? {
+            val text = fields[key] ?: return null
+            recognized += key
+            return text.toIntOrNull()
+                ?: throw IllegalArgumentException("コンテナアイテムの $label が不正です: $key")
+        }
+
+        private fun readOptionalMetaBoolean(
+            fields: Map<String, String>,
+            recognized: MutableSet<String>,
+            key: String,
+            label: String,
+        ): Boolean? {
+            val text = fields[key] ?: return null
+            recognized += key
+            return text.toBooleanStrictOrNull()
+                ?: throw IllegalArgumentException("コンテナアイテムの $label が不正です: $key")
+        }
 
         /**
          * [toFields] で平坦化された追加情報からスナップショットを復元する。
@@ -351,7 +542,8 @@ data class RecordingSnapshot(
                     val material = requiredItem(FIELD_CONTAINER_ITEM_MATERIAL)
                     val amount = requiredItem(FIELD_CONTAINER_ITEM_AMOUNT).toIntOrNull()
                         ?: throw IllegalArgumentException("コンテナアイテムの個数が不正です: $itemPrefix$FIELD_CONTAINER_ITEM_AMOUNT")
-                    items.add(ContainerItemSnapshot(slot, material, amount))
+                    val meta = readContainerItemMeta(fields, itemPrefix)
+                    items.add(ContainerItemSnapshot(slot, material, amount, meta))
                 }
                 if (fields.containsKey("${prefix}items[$itemCount].slot")) {
                     throw IllegalArgumentException("スナップショットのコンテナアイテム数と実際の内容が一致しません。")
