@@ -94,6 +94,8 @@ class EventRecorderTest {
             maxStackSize = 16,
             rarity = "EPIC",
             tooltipStyle = "minecraft:my_style",
+            itemModel = "minecraft:custom_model",
+            maxDamage = 250,
         )
 
         recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, listOf(ContainerItemSnapshot(0, "ENCHANTED_BOOK", 1, meta)))
@@ -113,6 +115,8 @@ class EventRecorderTest {
         assertEquals("16", event.fields["items[0].meta.max_stack_size"])
         assertEquals("EPIC", event.fields["items[0].meta.rarity"])
         assertEquals("minecraft:my_style", event.fields["items[0].meta.tooltip_style"])
+        assertEquals("minecraft:custom_model", event.fields["items[0].meta.item_model"])
+        assertEquals("250", event.fields["items[0].meta.max_damage"])
     }
 
     @Test

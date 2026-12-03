@@ -351,6 +351,10 @@ object ReplayStateProjector {
         )
         val rarity = mark(itemPrefix + EventRecorder.FIELD_ITEM_META_RARITY)
         val tooltipStyle = mark(itemPrefix + EventRecorder.FIELD_ITEM_META_TOOLTIP_STYLE)
+        val itemModel = mark(itemPrefix + EventRecorder.FIELD_ITEM_META_ITEM_MODEL)
+        val maxDamage = readOptionalMetaInt(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_MAX_DAMAGE, "最大耐久値",
+        )
 
         val unknown = metaKeys.firstOrNull { it !in recognized }
         if (unknown != null) {
@@ -373,6 +377,8 @@ object ReplayStateProjector {
             maxStackSize = maxStackSize,
             rarity = rarity,
             tooltipStyle = tooltipStyle,
+            itemModel = itemModel,
+            maxDamage = maxDamage,
         )
         return meta.takeUnless { it.isEmpty() }
     }
