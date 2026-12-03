@@ -35,6 +35,8 @@ internal object BukkitContainerItemMetaCapture {
         val maxStackSize = if (meta.hasMaxStackSize()) meta.maxStackSize else null
         val rarity = if (meta.hasRarity()) meta.rarity?.name else null
         val tooltipStyle = if (meta.hasTooltipStyle()) meta.tooltipStyle?.toString() else null
+        val itemModel = if (meta.hasItemModel()) meta.itemModel?.toString() else null
+        val maxDamage = (meta as? Damageable)?.takeIf { it.hasMaxDamage() }?.maxDamage
 
         val snapshot = ContainerItemMetaSnapshot(
             displayName = displayName,
@@ -52,6 +54,8 @@ internal object BukkitContainerItemMetaCapture {
             maxStackSize = maxStackSize,
             rarity = rarity,
             tooltipStyle = tooltipStyle,
+            itemModel = itemModel,
+            maxDamage = maxDamage,
         )
         return snapshot.takeUnless { it.isEmpty() }
     }
