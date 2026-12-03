@@ -242,6 +242,8 @@ class EventRecorder(private val session: RecordingSession) {
         const val FIELD_ITEM_META_TOOLTIP_STYLE = "meta.tooltip_style"
         const val FIELD_ITEM_META_ITEM_MODEL = "meta.item_model"
         const val FIELD_ITEM_META_MAX_DAMAGE = "meta.max_damage"
+        const val FIELD_ITEM_META_GLIDER = "meta.glider"
+        const val FIELD_ITEM_META_ENCHANTABLE = "meta.enchantable"
 
         const val MAX_NAME_LENGTH = 64
         const val MAX_WORLD_LENGTH = 64
@@ -336,6 +338,12 @@ class EventRecorder(private val session: RecordingSession) {
             }
             value.maxDamage?.let {
                 fields[itemPrefix + FIELD_ITEM_META_MAX_DAMAGE] = it.toString()
+            }
+            if (value.glider) {
+                fields[itemPrefix + FIELD_ITEM_META_GLIDER] = true.toString()
+            }
+            value.enchantable?.let {
+                fields[itemPrefix + FIELD_ITEM_META_ENCHANTABLE] = it.toString()
             }
         }
 

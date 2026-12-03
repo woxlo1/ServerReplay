@@ -24,6 +24,8 @@ data class ContainerItemMetaSnapshot(
     val tooltipStyle: String? = null,
     val itemModel: String? = null,
     val maxDamage: Int? = null,
+    val glider: Boolean = false,
+    val enchantable: Int? = null,
 ) {
     init {
         displayName?.let { requireValidText(it, "表示名", MAX_DISPLAY_NAME_LENGTH) }
@@ -74,6 +76,9 @@ data class ContainerItemMetaSnapshot(
         maxDamage?.let {
             require(it in MIN_MAX_DAMAGE..MAX_MAX_DAMAGE) { "アイテム最大耐久値が範囲外です: $it" }
         }
+        enchantable?.let {
+            require(it in MIN_ENCHANTABLE..MAX_ENCHANTABLE) { "アイテムエンチャント適性が範囲外です: $it" }
+        }
         require(totalTextLength() <= MAX_TOTAL_TEXT_LENGTH) {
             "アイテムメタデータの文字数が上限を超えています: ${totalTextLength()}"
         }
@@ -96,7 +101,9 @@ data class ContainerItemMetaSnapshot(
             rarity == null &&
             tooltipStyle == null &&
             itemModel == null &&
-            maxDamage == null
+            maxDamage == null &&
+            !glider &&
+            enchantable == null
 
     private fun totalTextLength(): Int {
         var total = displayName?.length ?: 0
@@ -129,6 +136,8 @@ data class ContainerItemMetaSnapshot(
         const val MAX_ITEM_MODEL_LENGTH = 128
         const val MIN_MAX_DAMAGE = 1
         const val MAX_MAX_DAMAGE = 32767
+        const val MIN_ENCHANTABLE = 1
+        const val MAX_ENCHANTABLE = 32767
         const val MAX_TOTAL_TEXT_LENGTH = 4096
 
         private val CONTROL_CHAR_REGEX = Regex("[\\p{Cntrl}]")

@@ -420,6 +420,8 @@ class RecordingSnapshotFieldsTest {
             tooltipStyle = "minecraft:my_style",
             itemModel = "minecraft:custom_model",
             maxDamage = 250,
+            glider = true,
+            enchantable = 15,
         )
         val snapshot = RecordingSnapshot(
             10L, "world", 0L, false, false, emptyList(), emptyList(), emptyList(),
@@ -440,6 +442,8 @@ class RecordingSnapshotFieldsTest {
         assertEquals("minecraft:my_style", fields["containers[0].items[0].meta.tooltip_style"])
         assertEquals("minecraft:custom_model", fields["containers[0].items[0].meta.item_model"])
         assertEquals("250", fields["containers[0].items[0].meta.max_damage"])
+        assertEquals("true", fields["containers[0].items[0].meta.glider"])
+        assertEquals("15", fields["containers[0].items[0].meta.enchantable"])
         assertEquals(snapshot, RecordingSnapshot.fromFields("world", fields))
     }
 
