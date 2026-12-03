@@ -29,6 +29,8 @@ internal object BukkitContainerItemMetaCapture {
             }
             ?.sortedBy { it.key }
             ?: emptyList()
+        val hideTooltip = meta.isHideTooltip
+        val enchantmentGlintOverride = if (meta.hasEnchantmentGlintOverride()) meta.enchantmentGlintOverride else null
 
         val snapshot = ContainerItemMetaSnapshot(
             displayName = displayName,
@@ -40,6 +42,8 @@ internal object BukkitContainerItemMetaCapture {
             itemFlags = itemFlags,
             enchants = enchants,
             storedEnchants = storedEnchants,
+            hideTooltip = hideTooltip,
+            enchantmentGlintOverride = enchantmentGlintOverride,
         )
         return snapshot.takeUnless { it.isEmpty() }
     }

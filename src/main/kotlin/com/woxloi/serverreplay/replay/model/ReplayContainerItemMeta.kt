@@ -13,6 +13,8 @@ data class ReplayContainerItemMeta(
     val itemFlags: List<String> = emptyList(),
     val enchants: List<ReplayContainerItemEnchantment> = emptyList(),
     val storedEnchants: List<ReplayContainerItemEnchantment> = emptyList(),
+    val hideTooltip: Boolean = false,
+    val enchantmentGlintOverride: Boolean? = null,
 ) {
     init {
         // Recording 側と同じ検証ルールを再利用して、投影/読込境界で fail-closed にする。
@@ -26,6 +28,8 @@ data class ReplayContainerItemMeta(
             itemFlags = itemFlags,
             enchants = enchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
             storedEnchants = storedEnchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
+            hideTooltip = hideTooltip,
+            enchantmentGlintOverride = enchantmentGlintOverride,
         )
     }
 
@@ -38,7 +42,9 @@ data class ReplayContainerItemMeta(
             !unbreakable &&
             itemFlags.isEmpty() &&
             enchants.isEmpty() &&
-            storedEnchants.isEmpty()
+            storedEnchants.isEmpty() &&
+            !hideTooltip &&
+            enchantmentGlintOverride == null
 
     fun toSnapshot(): ContainerItemMetaSnapshot = ContainerItemMetaSnapshot(
         displayName = displayName,
@@ -50,6 +56,8 @@ data class ReplayContainerItemMeta(
         itemFlags = itemFlags.toList(),
         enchants = enchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
         storedEnchants = storedEnchants.map { ContainerItemEnchantmentSnapshot(it.key, it.level) },
+        hideTooltip = hideTooltip,
+        enchantmentGlintOverride = enchantmentGlintOverride,
     )
 
     companion object {
@@ -64,6 +72,8 @@ data class ReplayContainerItemMeta(
                 itemFlags = snapshot.itemFlags.toList(),
                 enchants = snapshot.enchants.map { ReplayContainerItemEnchantment(it.key, it.level) },
                 storedEnchants = snapshot.storedEnchants.map { ReplayContainerItemEnchantment(it.key, it.level) },
+                hideTooltip = snapshot.hideTooltip,
+                enchantmentGlintOverride = snapshot.enchantmentGlintOverride,
             )
     }
 }

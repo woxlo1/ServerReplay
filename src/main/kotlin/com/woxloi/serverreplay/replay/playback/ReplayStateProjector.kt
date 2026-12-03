@@ -337,6 +337,13 @@ object ReplayStateProjector {
             throw IllegalArgumentException("コンテナ変更イベントの格納エンチャント数と実際の内容が一致しません: ${event.sequence}")
         }
 
+        val hideTooltip = readOptionalMetaBoolean(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_HIDE_TOOLTIP, "ツールチップ非表示",
+        ) ?: false
+        val enchantmentGlintOverride = readOptionalMetaBoolean(
+            event, recognized, expectedKeys, itemPrefix + EventRecorder.FIELD_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE, "エンチャント光沢上書き",
+        )
+
         val unknown = metaKeys.firstOrNull { it !in recognized }
         if (unknown != null) {
             throw IllegalArgumentException("コンテナ変更イベントのメタデータに未知のキーがあります: ${event.sequence} / $unknown")
@@ -352,6 +359,8 @@ object ReplayStateProjector {
             itemFlags = itemFlags.toList(),
             enchants = enchants.toList(),
             storedEnchants = storedEnchants.toList(),
+            hideTooltip = hideTooltip,
+            enchantmentGlintOverride = enchantmentGlintOverride,
         )
         return meta.takeUnless { it.isEmpty() }
     }
