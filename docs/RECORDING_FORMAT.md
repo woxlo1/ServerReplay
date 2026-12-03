@@ -144,8 +144,22 @@ Paper `EntityMoveEvent` を間引きして値へ変換してから渡し、Bukki
 | `containers[i].items[j].slot` | 0..53、重複不可 |
 | `containers[i].items[j].material` | 大文字のアイテム種別名 |
 | `containers[i].items[j].amount` | 1..64 |
+| `containers[i].items[j].meta.name` | 任意。表示名（最大 128 文字、制御文字不可） |
+| `containers[i].items[j].meta.lore_count` | 任意。0..32 |
+| `containers[i].items[j].meta.lore[k]` | 任意。Lore 1 行（0..128 文字、制御文字不可） |
+| `containers[i].items[j].meta.custom_model_data` | 任意。signed 32-bit int |
+| `containers[i].items[j].meta.damage` | 任意。0..32767 |
+| `containers[i].items[j].meta.repair_cost` | 任意。0..65535 |
+| `containers[i].items[j].meta.unbreakable` | 任意。`true` / `false` |
+| `containers[i].items[j].meta.item_flag_count` | 任意。0..16 |
+| `containers[i].items[j].meta.item_flags[k]` | 任意。大文字 ItemFlag 名、重複不可、名前昇順 |
+| `containers[i].items[j].meta.enchant_count` | 任意。0..16 |
+| `containers[i].items[j].meta.enchants[k].key` | 任意。`namespace:key`（小文字英数字/`._-/`） |
+| `containers[i].items[j].meta.enchants[k].level` | 任意。1..255 |
 
 旧レコードにこれらのキーが無い場合は `containers = emptyList()` として読み込む。
+アイテムの meta キーが無い場合はメタデータなしとして読み込む。未知の `meta.*` キー、
+欠落・余分な count/配列キー、不正値は拒否する。
 再生側は同じ座標にブロック変更イベントがあるコンテナを適用から外し、
 種別・スロット・個数・総数を検証してから専用ワールドへ適用する。
 詳細は[コンテナ記録・再生設計](PHASE2_CONTAINER_PLAYBACK_DESIGN.md)を参照してください。
@@ -166,8 +180,9 @@ Paper `EntityMoveEvent` を間引きして値へ変換してから渡し、Bukki
 | `fields.items[i].slot` | 0..53、1 イベント内で重複不可 |
 | `fields.items[i].material` | 大文字のアイテム種別名 |
 | `fields.items[i].amount` | 1..64 |
+| `fields.items[i].meta.*` | 任意。SNAPSHOT コンテナアイテムと同じ meta キー（`meta.name`, `meta.lore_count`, `meta.lore[k]`, `meta.custom_model_data`, `meta.damage`, `meta.repair_cost`, `meta.unbreakable`, `meta.item_flag_count`, `meta.item_flags[k]`, `meta.enchant_count`, `meta.enchants[k].key`, `meta.enchants[k].level`） |
 
-旧レコードに `CONTAINER_CHANGE` が無くても読み込みは変わらない。再生側は座標ごとの
+旧レコードに `CONTAINER_CHANGE` が無くても読み込みは変わらない。アイテム meta キーが無い場合はメタデータなしとして読み込む。未知の `meta.*` キーや不正値は拒否する。再生側は座標ごとの
 最新内容だけを保持し、同じ座標のブロック変更がある場合は適用から外す。1 フレームあたりの
 上限は 8 座標・128 アイテムで、欠落・余分なフィールドや不正値は拒否する。
 詳細は[コンテナ操作イベント設計](PHASE2_CONTAINER_EVENT_DESIGN.md)を参照してください。

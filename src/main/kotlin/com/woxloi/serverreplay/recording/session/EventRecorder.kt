@@ -219,6 +219,19 @@ class EventRecorder(private val session: RecordingSession) {
         const val FIELD_ITEM_SLOT = "slot"
         const val FIELD_ITEM_MATERIAL = "material"
         const val FIELD_ITEM_AMOUNT = "amount"
+        const val FIELD_ITEM_META_NAME = "meta.name"
+        const val FIELD_ITEM_META_LORE_COUNT = "meta.lore_count"
+        const val FIELD_ITEM_META_LORE = "meta.lore"
+        const val FIELD_ITEM_META_CUSTOM_MODEL_DATA = "meta.custom_model_data"
+        const val FIELD_ITEM_META_DAMAGE = "meta.damage"
+        const val FIELD_ITEM_META_REPAIR_COST = "meta.repair_cost"
+        const val FIELD_ITEM_META_UNBREAKABLE = "meta.unbreakable"
+        const val FIELD_ITEM_META_ITEM_FLAG_COUNT = "meta.item_flag_count"
+        const val FIELD_ITEM_META_ITEM_FLAGS = "meta.item_flags"
+        const val FIELD_ITEM_META_ENCHANT_COUNT = "meta.enchant_count"
+        const val FIELD_ITEM_META_ENCHANTS = "meta.enchants"
+        const val FIELD_ITEM_META_ENCHANT_KEY = "key"
+        const val FIELD_ITEM_META_ENCHANT_LEVEL = "level"
 
         const val MAX_NAME_LENGTH = 64
         const val MAX_WORLD_LENGTH = 64
@@ -246,8 +259,42 @@ class EventRecorder(private val session: RecordingSession) {
                 fields[prefix + FIELD_ITEM_SLOT] = item.slot.toString()
                 fields[prefix + FIELD_ITEM_MATERIAL] = item.material
                 fields[prefix + FIELD_ITEM_AMOUNT] = item.amount.toString()
+                writeContainerItemMeta(fields, prefix, item.meta)
             }
             return fields
+        }
+
+        private fun writeContainerItemMeta(
+            fields: MutableMap<String, String>,
+            itemPrefix: String,
+            meta: com.woxloi.serverreplay.recording.snapshot.ContainerItemMetaSnapshot?,
+        ) {
+            val value = meta?.takeUnless { it.isEmpty() } ?: return
+            value.displayName?.let { fields[itemPrefix + FIELD_ITEM_META_NAME] = it }
+            if (value.lore.isNotEmpty()) {
+                fields[itemPrefix + FIELD_ITEM_META_LORE_COUNT] = value.lore.size.toString()
+                value.lore.forEachIndexed { index, line ->
+                    fields["$itemPrefix$FIELD_ITEM_META_LORE[$index]"] = line
+                }
+            }
+            value.customModelData?.let { fields[itemPrefix + FIELD_ITEM_META_CUSTOM_MODEL_DATA] = it.toString() }
+            value.damage?.let { fields[itemPrefix + FIELD_ITEM_META_DAMAGE] = it.toString() }
+            value.repairCost?.let { fields[itemPrefix + FIELD_ITEM_META_REPAIR_COST] = it.toString() }
+            if (value.unbreakable) fields[itemPrefix + FIELD_ITEM_META_UNBREAKABLE] = true.toString()
+            if (value.itemFlags.isNotEmpty()) {
+                fields[itemPrefix + FIELD_ITEM_META_ITEM_FLAG_COUNT] = value.itemFlags.size.toString()
+                value.itemFlags.forEachIndexed { index, flag ->
+                    fields["$itemPrefix$FIELD_ITEM_META_ITEM_FLAGS[$index]"] = flag
+                }
+            }
+            if (value.enchants.isNotEmpty()) {
+                fields[itemPrefix + FIELD_ITEM_META_ENCHANT_COUNT] = value.enchants.size.toString()
+                value.enchants.forEachIndexed { index, enchant ->
+                    val enchantPrefix = "$itemPrefix$FIELD_ITEM_META_ENCHANTS[$index]."
+                    fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_KEY] = enchant.key
+                    fields[enchantPrefix + FIELD_ITEM_META_ENCHANT_LEVEL] = enchant.level.toString()
+                }
+            }
         }
 
         /** 表示が壊れる制御文字と空文字を拒否する。前後の空白も保存しない。 */

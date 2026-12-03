@@ -7,6 +7,8 @@ data class ReplayContainerItem(
     val slot: Int,
     val material: String,
     val amount: Int,
+    /** 公開 API 由来の任意メタデータ。null/空はメタデータなし。 */
+    val meta: ReplayContainerItemMeta? = null,
 ) {
     init {
         require(slot in ContainerItemSnapshot.MIN_SLOT..ContainerItemSnapshot.MAX_SLOT) {

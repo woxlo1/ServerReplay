@@ -1,0 +1,42 @@
+package com.woxloi.serverreplay.recording.snapshot
+
+import org.bukkit.NamespacedKey
+import org.bukkit.enchantments.Enchantment
+import org.bukkit.inventory.ItemFlag
+import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.meta.Damageable
+import org.bukkit.inventory.meta.Repairable
+
+/** Bukkit ItemStack から公開 API 由来の限定メタデータを抽出する。 */
+internal object BukkitContainerItemMetaCapture {
+
+    @Suppress("DEPRECATION")
+    fun capture(stack: ItemStack): ContainerItemMetaSnapshot? {
+        val meta = stack.itemMeta ?: return null
+        val displayName = if (meta.hasDisplayName()) meta.displayName else null
+        val lore = meta.lore?.toList() ?: emptyList()
+        val customModelData = if (meta.hasCustomModelData()) meta.customModelData else null
+        val damage = (meta as? Damageable)?.takeIf { it.hasDamage() }?.damage
+        val repairCost = (meta as? Repairable)?.takeIf { it.hasRepairCost() }?.repairCost
+        val unbreakable = meta.isUnbreakable
+        val itemFlags = meta.itemFlags.map { it.name }.sorted()
+        val enchants = meta.enchants.entries
+            .mapNotNull { (enchant, level) ->
+                val key = enchant.key.toString()
+                ContainerItemEnchantmentSnapshot(key, level)
+            }
+            .sortedBy { it.key }
+
+        val snapshot = ContainerItemMetaSnapshot(
+            displayName = displayName,
+            lore = lore,
+            customModelData = customModelData,
+            damage = damage,
+            repairCost = repairCost,
+            unbreakable = unbreakable,
+            itemFlags = itemFlags,
+            enchants = enchants,
+        )
+        return snapshot.takeUnless { it.isEmpty() }
+    }
+}
