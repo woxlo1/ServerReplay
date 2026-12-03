@@ -30,6 +30,7 @@ import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
 import org.bukkit.NamespacedKey
+import org.bukkit.inventory.ItemRarity
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemFlag
 import org.bukkit.inventory.ItemStack
@@ -721,6 +722,24 @@ class BukkitReplayPlaybackTarget(
         itemMeta.isUnbreakable = value.unbreakable
         itemMeta.isHideTooltip = value.hideTooltip
         itemMeta.setEnchantmentGlintOverride(value.enchantmentGlintOverride)
+        itemMeta.isFireResistant = value.fireResistant
+        itemMeta.setMaxStackSize(value.maxStackSize)
+        val rarity = value.rarity?.let { rarityName ->
+            try {
+                ItemRarity.valueOf(rarityName)
+            } catch (_: IllegalArgumentException) {
+                return ConsoleMessages.replayContainerItemMetaInvalid("レアリティが不正です: $rarityName")
+            }
+        }
+        itemMeta.setRarity(rarity)
+        val tooltipStyle = value.tooltipStyle?.let { styleKey ->
+            try {
+                NamespacedKey.fromString(styleKey)
+            } catch (_: IllegalArgumentException) {
+                null
+            } ?: return ConsoleMessages.replayContainerItemMetaInvalid("ツールチップスタイルが不正です: $styleKey")
+        }
+        itemMeta.setTooltipStyle(tooltipStyle)
         if (value.itemFlags.isNotEmpty()) {
             itemMeta.addItemFlags(*value.itemFlags.mapNotNull { flagName ->
                 try {

@@ -203,6 +203,10 @@ data class RecordingSnapshot(
         private const val FIELD_CONTAINER_ITEM_META_STORED_ENCHANTS = "meta.stored_enchants"
         private const val FIELD_CONTAINER_ITEM_META_HIDE_TOOLTIP = "meta.hide_tooltip"
         private const val FIELD_CONTAINER_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE = "meta.enchantment_glint_override"
+        private const val FIELD_CONTAINER_ITEM_META_FIRE_RESISTANT = "meta.fire_resistant"
+        private const val FIELD_CONTAINER_ITEM_META_MAX_STACK_SIZE = "meta.max_stack_size"
+        private const val FIELD_CONTAINER_ITEM_META_RARITY = "meta.rarity"
+        private const val FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE = "meta.tooltip_style"
 
         private const val FIELD_SIGN_COUNT = "sign_count"
         private const val FIELD_SIGN_X = "x"
@@ -255,6 +259,18 @@ data class RecordingSnapshot(
             }
             value.enchantmentGlintOverride?.let {
                 fields[itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE] = it.toString()
+            }
+            if (value.fireResistant) {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_FIRE_RESISTANT] = true.toString()
+            }
+            value.maxStackSize?.let {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_MAX_STACK_SIZE] = it.toString()
+            }
+            value.rarity?.let {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_RARITY] = it
+            }
+            value.tooltipStyle?.let {
+                fields[itemPrefix + FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE] = it
             }
         }
 
@@ -373,6 +389,18 @@ data class RecordingSnapshot(
             val enchantmentGlintOverride = readOptionalMetaBoolean(
                 fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE, "エンチャント光沢上書き",
             )
+            val fireResistant = readOptionalMetaBoolean(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_FIRE_RESISTANT, "耐火フラグ",
+            ) ?: false
+            val maxStackSize = readOptionalMetaInt(
+                fields, recognized, itemPrefix + FIELD_CONTAINER_ITEM_META_MAX_STACK_SIZE, "最大スタック数",
+            )
+            val rarity = fields[itemPrefix + FIELD_CONTAINER_ITEM_META_RARITY]?.also {
+                recognized += itemPrefix + FIELD_CONTAINER_ITEM_META_RARITY
+            }
+            val tooltipStyle = fields[itemPrefix + FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE]?.also {
+                recognized += itemPrefix + FIELD_CONTAINER_ITEM_META_TOOLTIP_STYLE
+            }
 
             val unknown = metaKeys.firstOrNull { it !in recognized }
             if (unknown != null) {
@@ -391,6 +419,10 @@ data class RecordingSnapshot(
                 storedEnchants = storedEnchants.toList(),
                 hideTooltip = hideTooltip,
                 enchantmentGlintOverride = enchantmentGlintOverride,
+                fireResistant = fireResistant,
+                maxStackSize = maxStackSize,
+                rarity = rarity,
+                tooltipStyle = tooltipStyle,
             )
             return meta.takeUnless { it.isEmpty() }
         }

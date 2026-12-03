@@ -236,6 +236,10 @@ class EventRecorder(private val session: RecordingSession) {
         const val FIELD_ITEM_META_STORED_ENCHANTS = "meta.stored_enchants"
         const val FIELD_ITEM_META_HIDE_TOOLTIP = "meta.hide_tooltip"
         const val FIELD_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE = "meta.enchantment_glint_override"
+        const val FIELD_ITEM_META_FIRE_RESISTANT = "meta.fire_resistant"
+        const val FIELD_ITEM_META_MAX_STACK_SIZE = "meta.max_stack_size"
+        const val FIELD_ITEM_META_RARITY = "meta.rarity"
+        const val FIELD_ITEM_META_TOOLTIP_STYLE = "meta.tooltip_style"
 
         const val MAX_NAME_LENGTH = 64
         const val MAX_WORLD_LENGTH = 64
@@ -312,6 +316,18 @@ class EventRecorder(private val session: RecordingSession) {
             }
             value.enchantmentGlintOverride?.let {
                 fields[itemPrefix + FIELD_ITEM_META_ENCHANTMENT_GLINT_OVERRIDE] = it.toString()
+            }
+            if (value.fireResistant) {
+                fields[itemPrefix + FIELD_ITEM_META_FIRE_RESISTANT] = true.toString()
+            }
+            value.maxStackSize?.let {
+                fields[itemPrefix + FIELD_ITEM_META_MAX_STACK_SIZE] = it.toString()
+            }
+            value.rarity?.let {
+                fields[itemPrefix + FIELD_ITEM_META_RARITY] = it
+            }
+            value.tooltipStyle?.let {
+                fields[itemPrefix + FIELD_ITEM_META_TOOLTIP_STYLE] = it
             }
         }
 

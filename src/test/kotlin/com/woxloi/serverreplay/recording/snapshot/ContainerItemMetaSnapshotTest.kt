@@ -31,6 +31,10 @@ class ContainerItemMetaSnapshotTest {
             ),
             hideTooltip = true,
             enchantmentGlintOverride = true,
+            fireResistant = true,
+            maxStackSize = 16,
+            rarity = "EPIC",
+            tooltipStyle = "minecraft:my_style",
         )
         assertEquals("名前", meta.displayName)
         assertEquals(listOf("1行目", "2行目"), meta.lore)
@@ -42,6 +46,10 @@ class ContainerItemMetaSnapshotTest {
         assertEquals(2, meta.enchants.size)
         assertTrue(meta.hideTooltip)
         assertEquals(true, meta.enchantmentGlintOverride)
+        assertTrue(meta.fireResistant)
+        assertEquals(16, meta.maxStackSize)
+        assertEquals("EPIC", meta.rarity)
+        assertEquals("minecraft:my_style", meta.tooltipStyle)
     }
 
     @Test
@@ -114,5 +122,26 @@ class ContainerItemMetaSnapshotTest {
                 storedEnchants = List(17) { ContainerItemEnchantmentSnapshot("minecraft:e$it", 1) },
             )
         }
+    }
+
+    @Test
+    fun `単純スカラーItemMetaを保持し検証する`() {
+        val meta = ContainerItemMetaSnapshot(
+            fireResistant = true,
+            maxStackSize = 1,
+            rarity = "RARE",
+            tooltipStyle = "minecraft:custom",
+        )
+        assertTrue(meta.fireResistant)
+        assertEquals(1, meta.maxStackSize)
+        assertEquals("RARE", meta.rarity)
+        assertEquals("minecraft:custom", meta.tooltipStyle)
+
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxStackSize = 0) }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxStackSize = 100) }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(rarity = "rare") }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(rarity = "TOO_LONG_" + "A".repeat(30)) }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(tooltipStyle = "bad-style") }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(tooltipStyle = "minecraft:Bad") }
     }
 }

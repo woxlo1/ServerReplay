@@ -90,6 +90,10 @@ class EventRecorderTest {
             storedEnchants = listOf(ContainerItemEnchantmentSnapshot("minecraft:mending", 1)),
             hideTooltip = true,
             enchantmentGlintOverride = false,
+            fireResistant = true,
+            maxStackSize = 16,
+            rarity = "EPIC",
+            tooltipStyle = "minecraft:my_style",
         )
 
         recorder.containerChange("Alice", "world", "CHEST", 1, 63, -2, listOf(ContainerItemSnapshot(0, "ENCHANTED_BOOK", 1, meta)))
@@ -105,6 +109,10 @@ class EventRecorderTest {
         assertEquals("1", event.fields["items[0].meta.stored_enchants[0].level"])
         assertEquals("true", event.fields["items[0].meta.hide_tooltip"])
         assertEquals("false", event.fields["items[0].meta.enchantment_glint_override"])
+        assertEquals("true", event.fields["items[0].meta.fire_resistant"])
+        assertEquals("16", event.fields["items[0].meta.max_stack_size"])
+        assertEquals("EPIC", event.fields["items[0].meta.rarity"])
+        assertEquals("minecraft:my_style", event.fields["items[0].meta.tooltip_style"])
     }
 
     @Test
