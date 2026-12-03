@@ -156,6 +156,9 @@ Paper `EntityMoveEvent` を間引きして値へ変換してから渡し、Bukki
 | `containers[i].items[j].meta.enchant_count` | 任意。0..16 |
 | `containers[i].items[j].meta.enchants[k].key` | 任意。`namespace:key`（小文字英数字/`._-/`） |
 | `containers[i].items[j].meta.enchants[k].level` | 任意。1..255 |
+| `containers[i].items[j].meta.stored_enchant_count` | 任意。0..16 |
+| `containers[i].items[j].meta.stored_enchants[k].key` | 任意。`namespace:key`（小文字英数字/`._-/`） |
+| `containers[i].items[j].meta.stored_enchants[k].level` | 任意。1..255 |
 
 旧レコードにこれらのキーが無い場合は `containers = emptyList()` として読み込む。
 アイテムの meta キーが無い場合はメタデータなしとして読み込む。未知の `meta.*` キー、
@@ -180,7 +183,7 @@ Paper `EntityMoveEvent` を間引きして値へ変換してから渡し、Bukki
 | `fields.items[i].slot` | 0..53、1 イベント内で重複不可 |
 | `fields.items[i].material` | 大文字のアイテム種別名 |
 | `fields.items[i].amount` | 1..64 |
-| `fields.items[i].meta.*` | 任意。SNAPSHOT コンテナアイテムと同じ meta キー（`meta.name`, `meta.lore_count`, `meta.lore[k]`, `meta.custom_model_data`, `meta.damage`, `meta.repair_cost`, `meta.unbreakable`, `meta.item_flag_count`, `meta.item_flags[k]`, `meta.enchant_count`, `meta.enchants[k].key`, `meta.enchants[k].level`） |
+| `fields.items[i].meta.*` | 任意。SNAPSHOT コンテナアイテムと同じ meta キー（`meta.name`, `meta.lore_count`, `meta.lore[k]`, `meta.custom_model_data`, `meta.damage`, `meta.repair_cost`, `meta.unbreakable`, `meta.item_flag_count`, `meta.item_flags[k]`, `meta.enchant_count`, `meta.enchants[k].key`, `meta.enchants[k].level`, `meta.stored_enchant_count`, `meta.stored_enchants[k].key`, `meta.stored_enchants[k].level`） |
 
 旧レコードに `CONTAINER_CHANGE` が無くても読み込みは変わらない。アイテム meta キーが無い場合はメタデータなしとして読み込む。未知の `meta.*` キーや不正値は拒否する。再生側は座標ごとの
 最新内容だけを保持し、同じ座標のブロック変更がある場合は適用から外す。1 フレームあたりの
