@@ -240,6 +240,8 @@ class EventRecorder(private val session: RecordingSession) {
         const val FIELD_ITEM_META_MAX_STACK_SIZE = "meta.max_stack_size"
         const val FIELD_ITEM_META_RARITY = "meta.rarity"
         const val FIELD_ITEM_META_TOOLTIP_STYLE = "meta.tooltip_style"
+        const val FIELD_ITEM_META_ITEM_MODEL = "meta.item_model"
+        const val FIELD_ITEM_META_MAX_DAMAGE = "meta.max_damage"
 
         const val MAX_NAME_LENGTH = 64
         const val MAX_WORLD_LENGTH = 64
@@ -328,6 +330,12 @@ class EventRecorder(private val session: RecordingSession) {
             }
             value.tooltipStyle?.let {
                 fields[itemPrefix + FIELD_ITEM_META_TOOLTIP_STYLE] = it
+            }
+            value.itemModel?.let {
+                fields[itemPrefix + FIELD_ITEM_META_ITEM_MODEL] = it
+            }
+            value.maxDamage?.let {
+                fields[itemPrefix + FIELD_ITEM_META_MAX_DAMAGE] = it.toString()
             }
         }
 

@@ -35,6 +35,8 @@ class ContainerItemMetaSnapshotTest {
             maxStackSize = 16,
             rarity = "EPIC",
             tooltipStyle = "minecraft:my_style",
+            itemModel = "minecraft:custom_model",
+            maxDamage = 250,
         )
         assertEquals("名前", meta.displayName)
         assertEquals(listOf("1行目", "2行目"), meta.lore)
@@ -50,6 +52,8 @@ class ContainerItemMetaSnapshotTest {
         assertEquals(16, meta.maxStackSize)
         assertEquals("EPIC", meta.rarity)
         assertEquals("minecraft:my_style", meta.tooltipStyle)
+        assertEquals("minecraft:custom_model", meta.itemModel)
+        assertEquals(250, meta.maxDamage)
     }
 
     @Test
@@ -131,11 +135,15 @@ class ContainerItemMetaSnapshotTest {
             maxStackSize = 1,
             rarity = "RARE",
             tooltipStyle = "minecraft:custom",
+            itemModel = "minecraft:custom_model",
+            maxDamage = 250,
         )
         assertTrue(meta.fireResistant)
         assertEquals(1, meta.maxStackSize)
         assertEquals("RARE", meta.rarity)
         assertEquals("minecraft:custom", meta.tooltipStyle)
+        assertEquals("minecraft:custom_model", meta.itemModel)
+        assertEquals(250, meta.maxDamage)
 
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxStackSize = 0) }
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxStackSize = 100) }
@@ -143,5 +151,9 @@ class ContainerItemMetaSnapshotTest {
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(rarity = "TOO_LONG_" + "A".repeat(30)) }
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(tooltipStyle = "bad-style") }
         assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(tooltipStyle = "minecraft:Bad") }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(itemModel = "bad-model") }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(itemModel = "minecraft:Bad") }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxDamage = 0) }
+        assertFailsWith<IllegalArgumentException> { ContainerItemMetaSnapshot(maxDamage = 32768) }
     }
 }
